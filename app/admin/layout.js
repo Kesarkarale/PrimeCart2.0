@@ -265,7 +265,7 @@ export default function AdminLayout({ children }) {
         </main>
 
         <footer className="admin-footer">
-          <span>© {new Date().getFullYear()} PrimeCart</span>
+         <span>© 2026 PrimeCart</span>
           <span>Admin Management System</span>
         </footer>
       </div>
