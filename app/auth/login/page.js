@@ -1,22 +1,43 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Eye,
+  EyeOff,
+  Mail,
+  Lock,
+  ArrowRight,
+  Chrome,
+  LoaderCircle,
+  UserRound,
+  ShieldCheck,
+  CheckCircle2
+} from "lucide-react";
 
-export default function LoginPage() {
+import AuthLayout from "@/app/components/AuthLayout";
+import { createClient } from "@/app/lib/supabase/client";
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const supabase = createClient();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState("user");
+  const [inviteCode, setInviteCode] = useState("");
+
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
+
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleLogin = async (e) => {
+  async function handleLogin(e) {
     e.preventDefault();
     setError("");
 
@@ -25,461 +46,284 @@ export default function LoginPage() {
       return;
     }
 
+    if (role === "admin" && !inviteCode.trim()) {
+      // Existing admins can log in without an invitation.
+      // The invitation is required only if their current role is user.
+    }
+
     setLoading(true);
 
     try {
-      // Authenticate user
-      const { data, error: loginError } =
-        await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      });
 
-      if (loginError) throw loginError;
+      if (error) throw error;
 
-      // Get authenticated user's profile and role
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
-        .select("id, full_name, email, role")
+        .select("id, role, full_name")
         .eq("id", data.user.id)
         .single();
 
       if (profileError || !profile) {
         await supabase.auth.signOut();
-        throw new Error("User profile not found. Please contact support.");
+        throw new Error("Your account profile was not found.");
       }
 
-      // Admin and User separate redirect
-      if (profile.role === "admin") {
-        router.replace("/admin");
-      } else if (profile.role === "customer") {
-        const redirect = searchParams.get("redirect");
+      let finalRole = profile.role;
 
-        // Only allow safe internal customer redirects
-        const safeRedirect =
-          redirect &&
-          redirect.startsWith("/") &&
-          !redirect.startsWith("//") &&
-          !redirect.startsWith("/admin")
-            ? redirect
-            : "/dashboard";
+      if (role === "admin" && finalRole === "user") {
+        if (!inviteCode.trim()) {
+          await supabase.auth.signOut();
+          throw new Error("Admin invitation code is required.");
+        }
 
-        router.replace(safeRedirect);
-      } else {
+        const { data: activated, error: activationError } =
+          await supabase.rpc("claim_admin_invite", {
+            p_code: inviteCode.trim()
+          });
+
+        if (activationError) throw activationError;
+
+        if (!activated) {
+          throw new Error("Invalid or already used admin invitation code.");
+        }
+
+        finalRole = "admin";
+      }
+
+      if (role === "user" && finalRole === "admin") {
         await supabase.auth.signOut();
-        throw new Error("Your account role is not authorized.");
+        throw new Error("This is an admin account. Select Admin Login.");
       }
+
+      if (role === "admin" && finalRole !== "admin") {
+        await supabase.auth.signOut();
+        throw new Error("Admin access is not available.");
+      }
+
+      if (role === "user" && finalRole !== "user") {
+        await supabase.auth.signOut();
+        throw new Error("Invalid account type.");
+      }
+
+      router.replace(
+        finalRole === "admin" ? "/admin" : "/dashboard"
+      );
 
       router.refresh();
+
     } catch (err) {
       setError(err.message || "Login failed. Please try again.");
     } finally {
       setLoading(false);
     }
-  };
+  }
+
+  async function handleGoogleLogin() {
+    setError("");
+    setGoogleLoading(true);
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`
+        }
+      });
+
+      if (error) throw error;
+
+    } catch (err) {
+      setError(err.message || "Google login failed.");
+      setGoogleLoading(false);
+    }
+  }
 
   return (
-    <main className="login-page">
-      <div className="login-wrapper">
+    <AuthLayout>
 
-        {/* Left Side */}
-        <section className="login-info">
-          <Link href="/" className="brand">
-            <span>Prime</span>
-            <strong>Cart</strong>
-          </Link>
+      <div className="auth-heading">
+        <span className="auth-eyebrow">WELCOME TO PRIMECART</span>
+        <h2>Welcome back!</h2>
+        <p>Sign in to access your PrimeCart account.</p>
+      </div>
 
-          <div className="info-content">
-            <span className="welcome-tag">WELCOME TO PRIMECART</span>
+      {searchParams.get("registered") === "1" && (
+        <div className="auth-success">
+          <CheckCircle2 size={18} />
+          Registration successful. Please sign in.
+        </div>
+      )}
 
-            <h1>
-              Shopping made
-              <span> simple & better.</span>
-            </h1>
+      {searchParams.get("verified") === "1" && (
+        <div className="auth-success">
+          <CheckCircle2 size={18} />
+          Email verified successfully. Please sign in.
+        </div>
+      )}
 
-            <p>
-              Sign in to access your account, explore products,
-              manage orders and enjoy a seamless shopping experience.
-            </p>
+      {searchParams.get("error") && (
+        <div className="auth-error">
+          Authentication failed. Please try again.
+        </div>
+      )}
 
-            <div className="benefits">
-              <div>✓ Secure account access</div>
-              <div>✓ Easy order management</div>
-              <div>✓ Premium shopping experience</div>
-            </div>
-          </div>
+      <div className="auth-role-heading">
+        <label>Login as</label>
+      </div>
 
-          <div className="info-footer">
-            © 2026 PrimeCart. All rights reserved.
-          </div>
-        </section>
+      <div className="role-options">
 
-        {/* Right Side */}
-        <section className="login-form-section">
-          <div className="form-container">
+        <button
+          type="button"
+          className={role === "user" ? "role-card active" : "role-card"}
+          onClick={() => {
+            setRole("user");
+            setError("");
+          }}
+        >
+          <UserRound size={23} />
+          <strong>Customer</strong>
+          <small>Shop with PrimeCart</small>
+        </button>
 
-            <div className="mobile-brand">
-              <Link href="/" className="brand">
-                <span>Prime</span>
-                <strong>Cart</strong>
-              </Link>
-            </div>
-
-            <div className="form-heading">
-              <span className="small-label">YOUR ACCOUNT</span>
-              <h2>Welcome back!</h2>
-              <p>Please enter your details to sign in.</p>
-            </div>
-
-            <form onSubmit={handleLogin}>
-
-              <div className="form-group">
-                <label>Email Address</label>
-                <input
-                  type="email"
-                  placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <div className="password-label">
-                  <label>Password</label>
-                </div>
-
-                <div className="password-input">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    required
-                  />
-
-                  <button
-                    type="button"
-                    className="show-password"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? "Hide" : "Show"}
-                  </button>
-                </div>
-              </div>
-
-              <div className="forgot-row">
-                <Link href="/auth/forgot-password">
-                  Forgot password?
-                </Link>
-              </div>
-
-              {error && (
-                <div className="error-message">
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                className="login-button"
-                disabled={loading}
-              >
-                {loading ? "Signing in..." : "Sign In"}
-                {!loading && <span>→</span>}
-              </button>
-
-            </form>
-
-            <div className="register-link">
-              Don't have an account?
-              <Link href="/auth/register"> Create Account</Link>
-            </div>
-
-            <div className="secure-note">
-              <span>🔒</span>
-              Your account information is protected.
-            </div>
-
-          </div>
-        </section>
+        <button
+          type="button"
+          className={role === "admin" ? "role-card active" : "role-card"}
+          onClick={() => {
+            setRole("admin");
+            setError("");
+          }}
+        >
+          <ShieldCheck size={23} />
+          <strong>Admin</strong>
+          <small>Manage your store</small>
+        </button>
 
       </div>
 
-      <style jsx>{`
-        * {
-          box-sizing: border-box;
-        }
+      <form className="auth-form" onSubmit={handleLogin}>
 
-        .login-page {
-          min-height: 100vh;
-          background: #faf8f3;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 35px;
-          font-family: Arial, sans-serif;
-        }
+        <label>Email Address</label>
 
-        .login-wrapper {
-          width: 100%;
-          max-width: 1150px;
-          min-height: 690px;
-          background: #fff;
-          border-radius: 22px;
-          overflow: hidden;
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          box-shadow: 0 15px 60px rgba(60, 45, 15, 0.09);
-        }
+        <div className="auth-input">
+          <Mail size={19} />
+          <input
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+          />
+        </div>
 
-        .login-info {
-          background: linear-gradient(145deg, #fffdf8, #f5edda);
-          padding: 45px;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-        }
+        <div className="auth-label-row">
+          <label>Password</label>
+          <Link href="/auth/forgot-password">
+            Forgot password?
+          </Link>
+        </div>
 
-        .brand {
-          font-size: 29px;
-          font-weight: 800;
-          text-decoration: none;
-          color: #242424;
-          letter-spacing: -1px;
-        }
+        <div className="auth-input">
+          <Lock size={19} />
 
-        .brand strong {
-          color: #c39736;
-        }
+          <input
+            type={showPassword ? "text" : "password"}
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
 
-        .info-content {
-          max-width: 430px;
-          margin: 50px auto;
-        }
+          <button
+            type="button"
+            className="auth-eye"
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+          </button>
+        </div>
 
-        .welcome-tag,
-        .small-label {
-          color: #b4872e;
-          font-size: 11px;
-          font-weight: 800;
-          letter-spacing: 2px;
-        }
+        {role === "admin" && (
+          <>
+            <label>Admin Invitation Code (for new admins)</label>
 
-        .info-content h1 {
-          font-size: 48px;
-          line-height: 1.2;
-          color: #242424;
-          margin: 22px 0;
-          letter-spacing: -1.5px;
-        }
+            <div className="auth-input">
+              <ShieldCheck size={19} />
+              <input
+                type="password"
+                placeholder="Enter invitation code if required"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+              />
+            </div>
+          </>
+        )}
 
-        .info-content h1 span {
-          color: #bd9136;
-        }
+        <label className="auth-remember">
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          <span>Remember me</span>
+        </label>
 
-        .info-content p {
-          color: #777;
-          font-size: 15px;
-          line-height: 1.9;
-        }
+        {error && (
+          <div className="auth-error">{error}</div>
+        )}
 
-        .benefits {
-          margin-top: 35px;
-          display: grid;
-          gap: 17px;
-          color: #514a3d;
-          font-size: 14px;
-          font-weight: 600;
-        }
+        <button className="auth-submit" disabled={loading}>
+          {loading ? (
+            <>
+              <LoaderCircle className="spin" size={19} />
+              Signing in...
+            </>
+          ) : (
+            <>
+              Sign In
+              <ArrowRight size={19} />
+            </>
+          )}
+        </button>
 
-        .info-footer {
-          color: #999;
-          font-size: 12px;
-        }
+      </form>
 
-        .login-form-section {
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          padding: 55px;
-        }
+      <div className="auth-divider">
+        <span>OR CONTINUE WITH</span>
+      </div>
 
-        .form-container {
-          width: 100%;
-          max-width: 390px;
-        }
+      <button
+        className="auth-google"
+        onClick={handleGoogleLogin}
+        disabled={googleLoading}
+      >
+        {googleLoading ? (
+          <LoaderCircle className="spin" size={19} />
+        ) : (
+          <Chrome size={19} />
+        )}
+        Continue with Google
+      </button>
 
-        .mobile-brand {
-          display: none;
-          margin-bottom: 45px;
-        }
+      <p className="auth-switch">
+        Don't have an account?
+        <Link href="/auth/register"> Create Account</Link>
+      </p>
 
-        .form-heading {
-          margin-bottom: 35px;
-        }
+    </AuthLayout>
+  );
+}
 
-        .form-heading h2 {
-          font-size: 34px;
-          color: #252525;
-          margin: 13px 0 8px;
-          letter-spacing: -1px;
-        }
-
-        .form-heading p {
-          color: #888;
-          font-size: 14px;
-        }
-
-        .form-group {
-          margin-bottom: 23px;
-        }
-
-        .form-group label {
-          display: block;
-          font-size: 13px;
-          color: #333;
-          font-weight: 700;
-          margin-bottom: 10px;
-        }
-
-        .form-group input {
-          width: 100%;
-          height: 53px;
-          border: 1px solid #e8e4da;
-          border-radius: 9px;
-          padding: 0 15px;
-          outline: none;
-          font-size: 14px;
-          color: #333;
-          background: #fff;
-          transition: 0.2s;
-        }
-
-        .form-group input:focus {
-          border-color: #c39736;
-          box-shadow: 0 0 0 3px rgba(195, 151, 54, 0.1);
-        }
-
-        .password-input {
-          position: relative;
-        }
-
-        .password-input input {
-          padding-right: 65px;
-        }
-
-        .show-password {
-          position: absolute;
-          right: 13px;
-          top: 50%;
-          transform: translateY(-50%);
-          border: none;
-          background: transparent;
-          color: #b4872e;
-          font-weight: 700;
-          cursor: pointer;
-        }
-
-        .forgot-row {
-          text-align: right;
-          margin-top: -9px;
-          margin-bottom: 22px;
-        }
-
-        .forgot-row a,
-        .register-link a {
-          color: #b4872e;
-          font-weight: 700;
-          text-decoration: none;
-          font-size: 13px;
-        }
-
-        .error-message {
-          padding: 12px;
-          background: #fff0ef;
-          border: 1px solid #ffd3ce;
-          color: #c0392b;
-          border-radius: 8px;
-          font-size: 13px;
-          margin-bottom: 18px;
-        }
-
-        .login-button {
-          width: 100%;
-          height: 54px;
-          border: none;
-          border-radius: 9px;
-          background: #c39736;
-          color: white;
-          font-size: 15px;
-          font-weight: 700;
-          cursor: pointer;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          gap: 12px;
-          transition: 0.2s;
-        }
-
-        .login-button:hover {
-          background: #a97d25;
-          transform: translateY(-1px);
-        }
-
-        .login-button:disabled {
-          opacity: 0.65;
-          cursor: not-allowed;
-          transform: none;
-        }
-
-        .register-link {
-          text-align: center;
-          margin-top: 28px;
-          color: #777;
-          font-size: 13px;
-        }
-
-        .secure-note {
-          text-align: center;
-          margin-top: 45px;
-          color: #999;
-          font-size: 12px;
-        }
-
-        .secure-note span {
-          margin-right: 6px;
-        }
-
-        @media (max-width: 800px) {
-          .login-page {
-            padding: 15px;
-          }
-
-          .login-wrapper {
-            grid-template-columns: 1fr;
-            min-height: auto;
-          }
-
-          .login-info {
-            display: none;
-          }
-
-          .login-form-section {
-            padding: 35px 25px;
-          }
-
-          .mobile-brand {
-            display: block;
-          }
-
-          .form-heading h2 {
-            font-size: 30px;
-          }
-        }
-      `}</style>
-    </main>
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="auth-loading">Loading...</div>}>
+      <LoginForm />
+    </Suspense>
   );
 }
