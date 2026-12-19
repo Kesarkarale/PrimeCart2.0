@@ -5,12 +5,9 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Eye,
-  EyeOff,
-  Mail,
   Lock,
   ArrowRight,
-  Chrome,
+  Chrome as ChromeIcon,
   LoaderCircle,
   UserRound,
   ShieldCheck,
