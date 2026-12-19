@@ -21,7 +21,6 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [role, setRole] = useState("user");
-  const [inviteCode, setInviteCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [agree, setAgree] = useState(false);
@@ -38,8 +37,6 @@ export default function RegisterPage() {
       return setError("Password must contain at least 8 characters.");
     if (password !== confirmPassword)
       return setError("Passwords do not match.");
-    if (role === "admin" && !inviteCode.trim())
-      return setError("Admin invitation code is required.");
     if (!agree)
       return setError("Please accept Terms and Privacy Policy.");
 
@@ -61,21 +58,7 @@ export default function RegisterPage() {
         });
 
       if (signupError) throw signupError;
-
-      if (role === "admin" && data.session) {
-        const { data: activated, error: activationError } =
-          await supabase.rpc("claim_admin_invite", {
-            p_code: inviteCode.trim()
-          });
-
-        if (activationError) throw activationError;
-
-        if (!activated) {
-          throw new Error("Invalid or already used invitation code.");
-        }
-
-        await supabase.auth.signOut();
-      }
+      
 
       router.replace("/auth/login?registered=1");
 
@@ -874,29 +857,6 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              {role === "admin" && (
-                <div className="register-admin-box">
-                  <div className="register-admin-title">
-                    <Crown size={17} />
-                    Admin verification
-                  </div>
-
-                  <p>
-                    Enter your authorized one-time invitation code.
-                  </p>
-
-                  <div className="register-input">
-                    <ShieldCheck size={18} />
-                    <input
-                      type="password"
-                      placeholder="Enter invitation code"
-                      value={inviteCode}
-                      onChange={e => setInviteCode(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-              )}
 
               <div className="register-field">
                 <label>Password</label>
