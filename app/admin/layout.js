@@ -225,14 +225,13 @@ export default function AdminLayout({ children }) {
           {children}
         </section>
 
-        <footer className="admin-footer">
-         <p>
-  {"© " + new Date().getFullYear() + " PrimeCart. All rights reserved."}
-</p>
-          <span>
-            Made with <b>♥</b> for better shopping.
-          </span>
-        </footer>
+       <footer className="admin-footer">
+  <p>© 2026 PrimeCart. All rights reserved.</p>
+
+  <span>
+    Made with <b>♥</b> for better shopping.
+  </span>
+</footer>
 
       </main>
 
