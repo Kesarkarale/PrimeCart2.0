@@ -27,47 +27,69 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleRegister(e) {
-    e.preventDefault();
-    setError("");
+async function handleRegister(e) {
+  e.preventDefault();
+  setError("");
 
-    if (!name.trim()) return setError("Please enter your full name.");
-    if (!email.trim()) return setError("Please enter your email.");
-    if (password.length < 8)
-      return setError("Password must contain at least 8 characters.");
-    if (password !== confirmPassword)
-      return setError("Passwords do not match.");
-    if (!agree)
-      return setError("Please accept Terms and Privacy Policy.");
+  const cleanName = name.trim();
+  const cleanEmail = email.trim().toLowerCase();
 
-    setLoading(true);
-
-    try {
-      const { data, error: signupError } =
-        await supabase.auth.signUp({
-          email: email.trim().toLowerCase(),
-          password,
-          options: {
-            data: {
-              full_name: name.trim(),
-              requested_role: role
-            },
-            emailRedirectTo:
-              `${window.location.origin}/auth/callback?next=/auth/login?verified=1`
-          }
-        });
-
-      if (signupError) throw signupError;
-      
-
-      router.replace("/auth/login?registered=1");
-
-    } catch (err) {
-      setError(err.message || "Registration failed. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+  if (!cleanName) {
+    setError("Please enter your full name.");
+    return;
   }
+
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!emailPattern.test(cleanEmail)) {
+    setError("Please enter a valid email address.");
+    return;
+  }
+
+  if (password.length < 8) {
+    setError("Password must contain at least 8 characters.");
+    return;
+  }
+
+  if (password !== confirmPassword) {
+    setError("Passwords do not match.");
+    return;
+  }
+
+  if (!agree) {
+    setError("Please accept Terms and Privacy Policy.");
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    const { data, error: signupError } =
+      await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          data: {
+            full_name: cleanName,
+          },
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/auth/login`,
+        },
+      });
+
+    if (signupError) {
+      console.error("Supabase Signup Error:", signupError);
+      throw signupError;
+    }
+
+    router.replace("/auth/login?registered=1");
+
+  } catch (err) {
+    console.error("Registration failed:", err);
+    setError(err.message || "Registration failed. Please try again.");
+  } finally {
+    setLoading(false);
+  }
+}
 
   return (
     <>
