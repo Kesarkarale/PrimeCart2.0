@@ -14,8 +14,8 @@ import {
   CheckCircle2
 } from "lucide-react";
 
-import AuthLayout from "@/app/components/AuthLayout";
-import { createClient } from "@/app/lib/supabase/client";
+import AuthLayout from "../../components/AuthLayout";
+import { createClient } from "../../lib/supabase/client";
 
 function LoginForm() {
   const router = useRouter();
@@ -303,7 +303,7 @@ function LoginForm() {
         {googleLoading ? (
           <LoaderCircle className="spin" size={19} />
         ) : (
-          <Chrome size={19} />
+          <span className="google-icon">G</span>
         )}
         Continue with Google
       </button>
