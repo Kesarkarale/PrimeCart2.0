@@ -4,540 +4,297 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+
+import {
+  UserRound,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  LoaderCircle,
+  ShieldCheck,
+  CheckCircle2
+} from "lucide-react";
+
+import AuthLayout from "@/app/components/AuthLayout";
+import { createClient } from "@/app/lib/supabase/client";
 
 export default function RegisterPage() {
   const router = useRouter();
   const supabase = createClient();
 
-  const [form, setForm] = useState({
-    full_name: "",
-    email: "",
-    phone: "",
-    password: "",
-    confirmPassword: "",
-  });
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [role, setRole] = useState("user");
+  const [inviteCode, setInviteCode] = useState("");
 
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  const [agree, setAgree] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
-  const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const handleRegister = async (e) => {
+  async function handleRegister(e) {
     e.preventDefault();
     setError("");
-    setSuccess("");
 
-    if (
-      !form.full_name.trim() ||
-      !form.email.trim() ||
-      !form.phone.trim() ||
-      !form.password ||
-      !form.confirmPassword
-    ) {
-      setError("Please fill in all fields.");
+    if (!name.trim()) {
+      setError("Please enter your full name.");
       return;
     }
 
-    if (!/^\d{10}$/.test(form.phone.trim())) {
-      setError("Please enter a valid 10-digit phone number.");
+    if (!email.trim()) {
+      setError("Please enter your email address.");
       return;
     }
 
-    if (form.password.length < 8) {
+    if (password.length < 8) {
       setError("Password must contain at least 8 characters.");
       return;
     }
 
-    if (form.password !== form.confirmPassword) {
+    if (password !== confirmPassword) {
       setError("Passwords do not match.");
+      return;
+    }
+
+    if (role === "admin" && !inviteCode.trim()) {
+      setError("Admin invitation code is required.");
+      return;
+    }
+
+    if (!agree) {
+      setError("Please accept Terms and Privacy Policy.");
       return;
     }
 
     setLoading(true);
 
     try {
-      const { data, error: registerError } =
-        await supabase.auth.signUp({
-          email: form.email.trim(),
-          password: form.password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/login`,
-            data: {
-              full_name: form.full_name.trim(),
-              phone: form.phone.trim(),
-            },
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            full_name: name.trim()
           },
-        });
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/auth/login?verified=1`
+        }
+      });
 
-      if (registerError) throw registerError;
+      if (error) throw error;
 
-      if (data.session) {
-        setSuccess("Account created successfully! Redirecting to login...");
+      // If email confirmation is disabled, activate the admin now.
+      if (role === "admin" && data.session) {
+        const { data: activated, error: activationError } =
+          await supabase.rpc("claim_admin_invite", {
+            p_code: inviteCode.trim()
+          });
+
+        if (activationError) throw activationError;
+
+        if (!activated) {
+          throw new Error("Invalid or already used invitation code.");
+        }
 
         await supabase.auth.signOut();
-
-        setTimeout(() => {
-          router.replace("/auth/login");
-        }, 1200);
-      } else {
-        setSuccess(
-          "Account created! Please check your email and verify your account before signing in."
-        );
       }
+
+      router.replace("/auth/login?registered=1");
+
     } catch (err) {
       setError(err.message || "Registration failed. Please try again.");
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <main className="register-page">
-      <div className="register-wrapper">
+    <AuthLayout>
 
-        {/* Left Section */}
-        <section className="register-info">
-          <Link href="/" className="brand">
-            <span>Prime</span><strong>Cart</strong>
-          </Link>
-
-          <div className="info-content">
-            <span className="tag">JOIN PRIMECART</span>
-
-            <h1>
-              Your shopping
-              <span> journey starts here.</span>
-            </h1>
-
-            <p>
-              Create your account and enjoy a simple,
-              convenient and premium online shopping experience.
-            </p>
-
-            <div className="features">
-              <div>✓ Discover quality products</div>
-              <div>✓ Manage your orders easily</div>
-              <div>✓ Enjoy a seamless experience</div>
-            </div>
-          </div>
-
-          <div className="footer-text">
-            © 2026 PrimeCart. All rights reserved.
-          </div>
-        </section>
-
-        {/* Right Section */}
-        <section className="register-form-section">
-          <div className="form-container">
-
-            <div className="mobile-brand">
-              <Link href="/" className="brand">
-                <span>Prime</span><strong>Cart</strong>
-              </Link>
-            </div>
-
-            <div className="heading">
-              <span className="small-tag">CREATE ACCOUNT</span>
-              <h2>Create your account</h2>
-              <p>Enter your details to get started with PrimeCart.</p>
-            </div>
-
-            <form onSubmit={handleRegister}>
-
-              <div className="form-group">
-                <label>Full Name</label>
-                <input
-                  type="text"
-                  name="full_name"
-                  placeholder="Enter your full name"
-                  value={form.full_name}
-                  onChange={handleChange}
-                  autoComplete="name"
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Email Address</label>
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="Enter your email"
-                  value={form.email}
-                  onChange={handleChange}
-                  autoComplete="email"
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Phone Number</label>
-                <input
-                  type="tel"
-                  name="phone"
-                  placeholder="10-digit mobile number"
-                  value={form.phone}
-                  onChange={handleChange}
-                  maxLength={10}
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Password</label>
-                <div className="password-field">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    name="password"
-                    placeholder="Create a password"
-                    value={form.password}
-                    onChange={handleChange}
-                    autoComplete="new-password"
-                    required
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? "Hide" : "Show"}
-                  </button>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label>Confirm Password</label>
-                <div className="password-field">
-                  <input
-                    type={showConfirmPassword ? "text" : "password"}
-                    name="confirmPassword"
-                    placeholder="Confirm your password"
-                    value={form.confirmPassword}
-                    onChange={handleChange}
-                    autoComplete="new-password"
-                    required
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShowConfirmPassword(!showConfirmPassword)
-                    }
-                  >
-                    {showConfirmPassword ? "Hide" : "Show"}
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <div className="message error">{error}</div>
-              )}
-
-              {success && (
-                <div className="message success">{success}</div>
-              )}
-
-              <button
-                type="submit"
-                className="register-button"
-                disabled={loading}
-              >
-                {loading ? "Creating Account..." : "Create Account"}
-                {!loading && <span>→</span>}
-              </button>
-
-            </form>
-
-            <div className="login-link">
-              Already have an account?
-              <Link href="/auth/login"> Sign In</Link>
-            </div>
-
-            <div className="secure-note">
-              🔒 Your information is kept secure.
-            </div>
-
-          </div>
-        </section>
+      <div className="auth-heading">
+        <span className="auth-eyebrow">JOIN PRIME CART</span>
+        <h2>Create your account</h2>
+        <p>Start your smarter shopping journey today.</p>
       </div>
 
-      <style jsx>{`
-        * {
-          box-sizing: border-box;
-        }
+      <form className="auth-form" onSubmit={handleRegister}>
 
-        .register-page {
-          min-height: 100vh;
-          padding: 30px;
-          background: #faf8f3;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          font-family: Arial, sans-serif;
-        }
+        <label>Full Name</label>
 
-        .register-wrapper {
-          width: 100%;
-          max-width: 1150px;
-          background: #fff;
-          min-height: 760px;
-          display: grid;
-          grid-template-columns: 0.9fr 1.1fr;
-          border-radius: 22px;
-          overflow: hidden;
-          box-shadow: 0 15px 60px rgba(60,45,15,0.09);
-        }
+        <div className="auth-input">
+          <UserRound size={19} />
+          <input
+            type="text"
+            placeholder="Enter your full name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="name"
+            required
+          />
+        </div>
 
-        .register-info {
-          background: linear-gradient(145deg,#fffdf8,#f5edda);
-          padding: 45px;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-        }
+        <label>Email Address</label>
 
-        .brand {
-          color: #252525;
-          font-size: 29px;
-          font-weight: 800;
-          text-decoration: none;
-          letter-spacing: -1px;
-        }
+        <div className="auth-input">
+          <Mail size={19} />
+          <input
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+          />
+        </div>
 
-        .brand strong {
-          color: #c39736;
-        }
+        <label>Account Type</label>
 
-        .info-content {
-          max-width: 430px;
-          margin: 45px auto;
-        }
+        <div className="role-options">
 
-        .tag,.small-tag {
-          color: #b4872e;
-          font-size: 11px;
-          font-weight: 800;
-          letter-spacing: 2px;
-        }
+          <button
+            type="button"
+            className={role === "user" ? "role-card active" : "role-card"}
+            onClick={() => {
+              setRole("user");
+              setError("");
+            }}
+          >
+            <UserRound size={23} />
+            <strong>Customer</strong>
+            <small>Shop with PrimeCart</small>
+          </button>
 
-        .info-content h1 {
-          font-size: 46px;
-          line-height: 1.2;
-          letter-spacing: -1.5px;
-          color: #252525;
-          margin: 22px 0;
-        }
+          <button
+            type="button"
+            className={role === "admin" ? "role-card active" : "role-card"}
+            onClick={() => {
+              setRole("admin");
+              setError("");
+            }}
+          >
+            <ShieldCheck size={23} />
+            <strong>Administrator</strong>
+            <small>Manage PrimeCart</small>
+          </button>
 
-        .info-content h1 span {
-          color: #bd9136;
-        }
+        </div>
 
-        .info-content p {
-          color: #777;
-          font-size: 15px;
-          line-height: 1.9;
-        }
+        {role === "admin" && (
+          <>
+            <label>Admin Invitation Code</label>
 
-        .features {
-          margin-top: 32px;
-          display: grid;
-          gap: 17px;
-          color: #514a3d;
-          font-size: 14px;
-          font-weight: 600;
-        }
+            <div className="auth-input">
+              <ShieldCheck size={19} />
+              <input
+                type="password"
+                placeholder="Enter admin invitation code"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                required
+              />
+            </div>
 
-        .footer-text {
-          font-size: 12px;
-          color: #999;
-        }
+            <p className="auth-note">
+              Admin accounts require a valid one-time invitation.
+            </p>
+          </>
+        )}
 
-        .register-form-section {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 45px 65px;
-        }
+        <label>Password</label>
 
-        .form-container {
-          width: 100%;
-          max-width: 410px;
-        }
+        <div className="auth-input">
+          <Lock size={19} />
 
-        .mobile-brand {
-          display: none;
-          margin-bottom: 35px;
-        }
+          <input
+            type={showPassword ? "text" : "password"}
+            placeholder="Minimum 8 characters"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={8}
+            autoComplete="new-password"
+            required
+          />
 
-        .heading {
-          margin-bottom: 25px;
-        }
+          <button
+            type="button"
+            className="auth-eye"
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+          </button>
+        </div>
 
-        .heading h2 {
-          color: #252525;
-          font-size: 31px;
-          margin: 12px 0 7px;
-          letter-spacing: -1px;
-        }
+        <label>Confirm Password</label>
 
-        .heading p {
-          color: #888;
-          font-size: 13px;
-          line-height: 1.6;
-        }
+        <div className="auth-input">
+          <Lock size={19} />
 
-        .form-group {
-          margin-bottom: 16px;
-        }
+          <input
+            type={showConfirm ? "text" : "password"}
+            placeholder="Re-enter your password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            autoComplete="new-password"
+            required
+          />
 
-        .form-group label {
-          display: block;
-          margin-bottom: 8px;
-          color: #333;
-          font-size: 13px;
-          font-weight: 700;
-        }
+          <button
+            type="button"
+            className="auth-eye"
+            onClick={() => setShowConfirm(!showConfirm)}
+          >
+            {showConfirm ? <EyeOff size={19} /> : <Eye size={19} />}
+          </button>
+        </div>
 
-        .form-group input {
-          width: 100%;
-          height: 48px;
-          padding: 0 14px;
-          border: 1px solid #e8e4da;
-          border-radius: 8px;
-          outline: none;
-          color: #333;
-          font-size: 13px;
-          background: #fff;
-        }
+        <label className="auth-remember">
+          <input
+            type="checkbox"
+            checked={agree}
+            onChange={(e) => setAgree(e.target.checked)}
+          />
+          <span>
+            I agree to the <Link href="/terms">Terms</Link> and{" "}
+            <Link href="/privacy">Privacy Policy</Link>.
+          </span>
+        </label>
 
-        .form-group input:focus {
-          border-color: #c39736;
-          box-shadow: 0 0 0 3px rgba(195,151,54,0.1);
-        }
+        {error && (
+          <div className="auth-error">{error}</div>
+        )}
 
-        .password-field {
-          position: relative;
-        }
+        <button className="auth-submit" disabled={loading}>
+          {loading ? (
+            <>
+              <LoaderCircle className="spin" size={19} />
+              Creating account...
+            </>
+          ) : (
+            <>
+              Create Account
+              <ArrowRight size={19} />
+            </>
+          )}
+        </button>
 
-        .password-field input {
-          padding-right: 65px;
-        }
+      </form>
 
-        .password-field button {
-          position: absolute;
-          right: 12px;
-          top: 50%;
-          transform: translateY(-50%);
-          border: none;
-          background: transparent;
-          color: #b4872e;
-          font-weight: 700;
-          cursor: pointer;
-          font-size: 12px;
-        }
+      <p className="auth-switch">
+        Already have an account?
+        <Link href="/auth/login"> Sign In</Link>
+      </p>
 
-        .message {
-          padding: 11px;
-          margin-bottom: 15px;
-          border-radius: 7px;
-          font-size: 12px;
-          line-height: 1.5;
-        }
+      <div className="auth-trust">
+        <CheckCircle2 size={16} />
+        Secure registration with Supabase
+      </div>
 
-        .error {
-          color: #c0392b;
-          background: #fff0ef;
-          border: 1px solid #ffd3ce;
-        }
-
-        .success {
-          color: #247a45;
-          background: #effaf2;
-          border: 1px solid #c9ebd2;
-        }
-
-        .register-button {
-          width: 100%;
-          height: 51px;
-          border: none;
-          border-radius: 8px;
-          background: #c39736;
-          color: white;
-          font-size: 14px;
-          font-weight: 700;
-          cursor: pointer;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          gap: 12px;
-          transition: 0.2s;
-        }
-
-        .register-button:hover {
-          background: #a97d25;
-          transform: translateY(-1px);
-        }
-
-        .register-button:disabled {
-          opacity: 0.65;
-          cursor: not-allowed;
-          transform: none;
-        }
-
-        .login-link {
-          margin-top: 22px;
-          text-align: center;
-          color: #777;
-          font-size: 13px;
-        }
-
-        .login-link a {
-          color: #b4872e;
-          font-weight: 700;
-          text-decoration: none;
-        }
-
-        .secure-note {
-          margin-top: 27px;
-          text-align: center;
-          color: #999;
-          font-size: 12px;
-        }
-
-        @media(max-width:850px) {
-          .register-page {
-            padding: 15px;
-          }
-
-          .register-wrapper {
-            grid-template-columns: 1fr;
-            min-height: auto;
-          }
-
-          .register-info {
-            display: none;
-          }
-
-          .register-form-section {
-            padding: 35px 24px;
-          }
-
-          .mobile-brand {
-            display: block;
-          }
-        }
-      `}</style>
-    </main>
+    </AuthLayout>
   );
 }
