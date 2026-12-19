@@ -17,8 +17,8 @@ import {
   CheckCircle2
 } from "lucide-react";
 
-import AuthLayout from "@/app/components/AuthLayout";
-import { createClient } from "@/app/lib/supabase/client";
+import AuthLayout from "../../components/AuthLayout";
+import { createClient } from "../../lib/supabase/client";
 
 export default function RegisterPage() {
   const router = useRouter();
