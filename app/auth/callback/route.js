@@ -5,19 +5,22 @@ import { NextResponse } from "next/server";
 export async function GET(request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-
   const requestedNext = url.searchParams.get("next");
 
   const safeNext =
-    requestedNext &&
-    requestedNext.startsWith("/") &&
+    requestedNext?.startsWith("/") &&
     !requestedNext.startsWith("//")
       ? requestedNext
       : null;
 
-  let response = NextResponse.redirect(
-    new URL("/auth/login", url.origin)
-  );
+  if (!code) {
+    return NextResponse.redirect(
+      new URL("/auth/login?error=missing_code", url.origin)
+    );
+  }
+
+  const cookieChanges = [];
+  const requestCookies = request.cookies;
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -25,31 +28,17 @@ export async function GET(request) {
     {
       cookies: {
         getAll() {
-          return request.cookies.getAll();
+          return requestCookies.getAll();
         },
-
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            request.cookies.set(name, value);
-          });
-
-          response = NextResponse.redirect(
-            new URL("/auth/login", url.origin)
-          );
-
-          cookiesToSet.forEach(({ name, value, options }) => {
-            response.cookies.set(name, value, options);
+        setAll(cookies) {
+          cookies.forEach(({ name, value, options }) => {
+            requestCookies.set(name, value);
+            cookieChanges.push({ name, value, options });
           });
         }
       }
     }
   );
-
-  if (!code) {
-    return NextResponse.redirect(
-      new URL("/auth/login?error=missing_code", url.origin)
-    );
-  }
 
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
@@ -59,50 +48,46 @@ export async function GET(request) {
     );
   }
 
-  // Email verification redirects back to login.
+  let destination;
+
   if (safeNext) {
-    return NextResponse.redirect(
-      new URL(safeNext, url.origin),
-      {
-        headers: response.headers
-      }
-    );
-  }
-
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.redirect(
-      new URL("/auth/login?error=authentication_failed", url.origin)
-    );
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profileError || !profile) {
+    // Email verification flow.
     await supabase.auth.signOut();
+    destination = safeNext;
+  } else {
+    // Google login flow.
+    const {
+      data: { user },
+      error: userError
+    } = await supabase.auth.getUser();
 
-    return NextResponse.redirect(
-      new URL("/auth/login?error=profile_not_found", url.origin)
-    );
+    if (userError || !user) {
+      await supabase.auth.signOut();
+      destination = "/auth/login?error=authentication_failed";
+    } else {
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
+
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        destination = "/auth/login?error=profile_not_found";
+      } else {
+        destination =
+          profile.role === "admin" ? "/admin" : "/dashboard";
+      }
+    }
   }
 
-  const destination =
-    profile.role === "admin" ? "/admin" : "/dashboard";
-
-  const finalResponse = NextResponse.redirect(
+  const response = NextResponse.redirect(
     new URL(destination, url.origin)
   );
 
-  response.cookies.getAll().forEach((cookie) => {
-    finalResponse.cookies.set(cookie);
+  cookieChanges.forEach(({ name, value, options }) => {
+    response.cookies.set(name, value, options);
   });
 
-  return finalResponse;
+  return response;
 }
