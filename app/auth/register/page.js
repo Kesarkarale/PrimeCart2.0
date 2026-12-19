@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 
 import AuthLayout from "../../components/AuthLayout";
-import { createClient } from "../../lib/supabase/client";
+import { createClient } from "../../../lib/supabase/client";
 
 export default function RegisterPage() {
   const router = useRouter();
