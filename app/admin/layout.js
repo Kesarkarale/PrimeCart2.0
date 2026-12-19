@@ -6,46 +6,32 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-const menuGroups = [
+const menuItems = [
   {
-    heading: "OVERVIEW",
+    title: "MAIN MENU",
     items: [
-      { name: "Dashboard", icon: "⌂", path: "/admin" },
-    ],
-  },
-  {
-    heading: "STORE MANAGEMENT",
-    items: [
+      { name: "Dashboard", icon: "◫", path: "/admin" },
       { name: "Products", icon: "▣", path: "/admin/products" },
-      { name: "Categories", icon: "◈", path: "/admin/categories" },
+      { name: "Categories", icon: "▦", path: "/admin/categories" },
       { name: "Orders", icon: "▤", path: "/admin/orders" },
       { name: "Customers", icon: "♙", path: "/admin/customers" },
-      { name: "Inventory", icon: "▥", path: "/admin/inventory" },
-      { name: "Coupons", icon: "◇", path: "/admin/coupons" },
-      { name: "Reviews", icon: "☆", path: "/admin/reviews" },
     ],
   },
   {
-    heading: "BUSINESS & ANALYTICS",
+    title: "MANAGEMENT",
     items: [
       { name: "Payments", icon: "₹", path: "/admin/payments" },
-      { name: "Reports", icon: "▧", path: "/admin/reports" },
+      { name: "Coupons", icon: "◇", path: "/admin/coupons" },
+      { name: "Reviews", icon: "☆", path: "/admin/reviews" },
+      { name: "Reports", icon: "▥", path: "/admin/reports" },
     ],
   },
-];
-
-const pageTitles = [
-  { path: "/admin", title: "Dashboard", subtitle: "Your store at a glance" },
-  { path: "/admin/products", title: "Products", subtitle: "Manage your product catalog" },
-  { path: "/admin/categories", title: "Categories", subtitle: "Organize your store categories" },
-  { path: "/admin/orders", title: "Orders", subtitle: "Manage and track customer orders" },
-  { path: "/admin/customers", title: "Customers", subtitle: "Manage your customer relationships" },
-  { path: "/admin/inventory", title: "Inventory", subtitle: "Monitor your stock levels" },
-  { path: "/admin/coupons", title: "Coupons", subtitle: "Manage discounts and offers" },
-  { path: "/admin/reviews", title: "Reviews", subtitle: "Monitor customer feedback" },
-  { path: "/admin/payments", title: "Payments", subtitle: "Track transactions and payments" },
-  { path: "/admin/reports", title: "Reports", subtitle: "Analyze your store performance" },
-  { path: "/admin/settings", title: "Settings", subtitle: "Manage your store preferences" },
+  {
+    title: "PREFERENCES",
+    items: [
+      { name: "Settings", icon: "⚙", path: "/admin/settings" },
+    ],
+  },
 ];
 
 export default function AdminLayout({ children }) {
@@ -56,17 +42,20 @@ export default function AdminLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const currentPage =
-    pageTitles.find((item) =>
-      item.path === "/admin"
-        ? pathname === "/admin"
-        : pathname.startsWith(item.path)
-    ) || pageTitles[0];
-
-  const isActive = (path) => {
-    if (path === "/admin") return pathname === "/admin";
-    return pathname === path || pathname.startsWith(path + "/");
+  const pageNames = {
+    "/admin": "Dashboard",
+    "/admin/products": "Products",
+    "/admin/categories": "Categories",
+    "/admin/orders": "Orders",
+    "/admin/customers": "Customers",
+    "/admin/payments": "Payments",
+    "/admin/coupons": "Coupons",
+    "/admin/reviews": "Reviews",
+    "/admin/reports": "Reports",
+    "/admin/settings": "Settings",
   };
+
+  const currentTitle = pageNames[pathname] || "Admin Panel";
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -77,891 +66,686 @@ export default function AdminLayout({ children }) {
       const supabase = createClient();
       await supabase.auth.signOut();
       router.replace("/auth/login");
-      router.refresh();
     } catch (error) {
-      console.error("Logout failed:", error);
+      console.error("Logout error:", error);
       setLoggingOut(false);
     }
   };
 
+  const isActive = (path) => {
+    if (path === "/admin") return pathname === "/admin";
+    return pathname === path || pathname.startsWith(path + "/");
+  };
+
   return (
-    <div className={`admin-layout ${collapsed ? "sidebar-collapsed" : ""}`}>
-      {/* Mobile overlay */}
+    <div className="admin-layout">
+
       {mobileOpen && (
-        <button
-          type="button"
-          className="mobile-overlay"
-          aria-label="Close navigation"
+        <div
+          className="sidebar-backdrop"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       {/* SIDEBAR */}
-      <aside className={`sidebar ${mobileOpen ? "mobile-open" : ""}`}>
-        <div className="sidebar-header">
-          <Link href="/admin" className="brand">
-            <span className="brand-symbol">P</span>
+      <aside
+        className={`admin-sidebar ${
+          collapsed ? "collapsed" : ""
+        } ${mobileOpen ? "mobile-open" : ""}`}
+      >
+        <div className="brand-area">
+          <div className="brand-logo">P</div>
 
-            <span className="brand-text">
-              <strong>Prime<span>Cart</span></strong>
-              <small>ADMIN CONSOLE</small>
-            </span>
-          </Link>
-
-          <button
-            type="button"
-            className="collapse-button"
-            onClick={() => setCollapsed(!collapsed)}
-            aria-label="Toggle sidebar"
-            title="Toggle sidebar"
-          >
-            {collapsed ? "»" : "«"}
-          </button>
+          {!collapsed && (
+            <div className="brand-text">
+              <h2>PrimeCart</h2>
+              <span>ADMIN PANEL</span>
+            </div>
+          )}
 
           <button
-            type="button"
-            className="mobile-close"
+            className="close-mobile"
             onClick={() => setMobileOpen(false)}
-            aria-label="Close sidebar"
           >
-            ×
+            ✕
           </button>
         </div>
 
-        {/* Navigation */}
+        <div className="sidebar-divider" />
+
         <nav className="sidebar-navigation">
-          {menuGroups.map((group) => (
-            <div className="menu-group" key={group.heading}>
-              <div className="menu-heading">{group.heading}</div>
+          {menuItems.map((section) => (
+            <div className="nav-section" key={section.title}>
+              {!collapsed && (
+                <p className="section-heading">{section.title}</p>
+              )}
 
-              <div className="menu-items">
-                {group.items.map((item) => {
-                  const active = isActive(item.path);
+              {section.items.map((item) => (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  onClick={() => setMobileOpen(false)}
+                  className={`nav-link ${
+                    isActive(item.path) ? "active" : ""
+                  }`}
+                  title={collapsed ? item.name : ""}
+                >
+                  <span className="nav-icon">{item.icon}</span>
 
-                  return (
-                    <Link
-                      href={item.path}
-                      key={item.path}
-                      title={collapsed ? item.name : ""}
-                      onClick={() => setMobileOpen(false)}
-                      className={`nav-item ${active ? "active" : ""}`}
-                    >
-                      <span className="nav-icon">{item.icon}</span>
-                      <span className="nav-label">{item.name}</span>
-                      {active && <span className="active-indicator" />}
-                    </Link>
-                  );
-                })}
-              </div>
+                  {!collapsed && (
+                    <span className="nav-label">{item.name}</span>
+                  )}
+
+                  {isActive(item.path) && (
+                    <span className="active-indicator" />
+                  )}
+                </Link>
+              ))}
             </div>
           ))}
-
-          <div className="menu-group preferences-group">
-            <div className="menu-heading">PREFERENCES</div>
-
-            <Link
-              href="/admin/settings"
-              title={collapsed ? "Settings" : ""}
-              onClick={() => setMobileOpen(false)}
-              className={`nav-item ${
-                isActive("/admin/settings") ? "active" : ""
-              }`}
-            >
-              <span className="nav-icon">⚙</span>
-              <span className="nav-label">Settings</span>
-              {isActive("/admin/settings") && (
-                <span className="active-indicator" />
-              )}
-            </Link>
-          </div>
         </nav>
 
-        {/* Sidebar bottom */}
-        <div className="sidebar-footer">
-          <Link
-            href="/"
-            target="_blank"
-            className="store-link"
-            title={collapsed ? "View Online Store" : ""}
-          >
-            <span className="store-icon">↗</span>
-            <span className="nav-label">View Online Store</span>
-          </Link>
-
-          <div className="profile-card">
-            <div className="profile-avatar">A</div>
-
-            <div className="profile-info">
-              <strong>Administrator</strong>
-              <span>Store Manager</span>
-            </div>
-
-            <span className="profile-menu-icon">●</span>
+        <div className="sidebar-bottom">
+          <div className="support-card">
+            {!collapsed && (
+              <>
+                <div className="support-icon">✦</div>
+                <h4>Need help?</h4>
+                <p>Manage your store with confidence.</p>
+                <Link href="/admin/settings">
+                  Get Support →
+                </Link>
+              </>
+            )}
           </div>
 
           <button
-            type="button"
-            className="logout-button"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            title={collapsed ? "Logout" : ""}
+            className="collapse-button"
+            onClick={() => setCollapsed(!collapsed)}
           >
-            <span>↪</span>
-            <span className="nav-label">
-              {loggingOut ? "Signing out..." : "Sign out"}
-            </span>
+            <span>{collapsed ? "→" : "←"}</span>
+            {!collapsed && "Collapse Sidebar"}
           </button>
         </div>
       </aside>
 
-      {/* MAIN AREA */}
-      <div className="admin-main">
+      {/* MAIN CONTENT */}
+      <main className={`admin-main ${collapsed ? "expanded" : ""}`}>
+
         {/* TOPBAR */}
-        <header className="topbar">
+        <header className="admin-topbar">
+
           <div className="topbar-left">
             <button
-              type="button"
               className="mobile-menu-button"
               onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation"
             >
               ☰
             </button>
 
-            <div className="page-heading">
+            <div>
               <div className="breadcrumb">
-                <span>PrimeCart</span>
-                <span className="breadcrumb-separator">/</span>
-                <strong>{currentPage.title}</strong>
+                PrimeCart <span>/</span> Administration
               </div>
-
-              <h1>{currentPage.title}</h1>
-              <p>{currentPage.subtitle}</p>
+              <h1>{currentTitle}</h1>
             </div>
           </div>
 
           <div className="topbar-right">
-            <div className="workspace-status">
-              <span className="status-dot" />
-              <span>Admin Workspace</span>
-            </div>
+
+            <Link href="/" target="_blank" className="store-button">
+              <span>↗</span>
+              Visit Store
+            </Link>
 
             <div className="topbar-divider" />
 
-            <Link href="/" target="_blank" className="visit-store-button">
-              <span>↗</span>
-              <span>Visit Store</span>
-            </Link>
+            <div className="admin-profile">
+              <div className="profile-avatar">A</div>
 
-            <div className="topbar-avatar" title="Administrator">
-              A
+              <div className="profile-details">
+                <strong>Administrator</strong>
+                <span>Store Manager</span>
+              </div>
             </div>
+
+            <button
+              className="logout-button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              title="Logout"
+            >
+              {loggingOut ? "..." : "↪"}
+            </button>
           </div>
         </header>
 
         {/* PAGE CONTENT */}
-        <main className="page-content">
+        <section className="admin-content">
           {children}
-        </main>
+        </section>
 
         <footer className="admin-footer">
-         <span>© 2026 PrimeCart</span>
-          <span>Admin Management System</span>
+          <p>
+            © {new Date().getFullYear()} PrimeCart.
+            All rights reserved.
+          </p>
+          <span>
+            Made with <b>♥</b> for better shopping.
+          </span>
         </footer>
-      </div>
 
-      <style jsx>{`
+      </main>
+
+      <style jsx global>{`
         * {
           box-sizing: border-box;
         }
 
-        .admin-layout {
-          --gold: #bd9138;
-          --gold-dark: #9e7426;
-          --gold-light: #f8f1e2;
-          --text: #292820;
-          --muted: #969187;
-          --border: #eeeae2;
-          min-height: 100vh;
-          display: flex;
-          background: #f8f8f7;
-          color: var(--text);
+        body {
+          margin: 0;
+          background: #f8f9fb;
+          color: #242424;
           font-family: Arial, Helvetica, sans-serif;
         }
 
+        .admin-layout {
+          min-height: 100vh;
+          background: #f8f9fb;
+        }
+
         /* SIDEBAR */
-        .sidebar {
-          width: 258px;
-          min-width: 258px;
+
+        .admin-sidebar {
+          width: 260px;
           height: 100vh;
-          position: sticky;
+          position: fixed;
+          left: 0;
           top: 0;
+          z-index: 100;
+          background: #ffffff;
+          border-right: 1px solid #eeeae1;
           display: flex;
           flex-direction: column;
-          background: #fff;
-          border-right: 1px solid var(--border);
-          padding: 23px 15px 15px;
-          z-index: 30;
-          transition: width 0.25s ease, min-width 0.25s ease;
+          transition: width 0.25s ease;
         }
 
-        .sidebar-header {
-          min-height: 65px;
+        .admin-sidebar.collapsed {
+          width: 82px;
+        }
+
+        .brand-area {
+          height: 86px;
           display: flex;
           align-items: center;
-          justify-content: space-between;
-          padding: 0 7px 19px;
-          border-bottom: 1px solid #f0ede7;
-        }
-
-        .brand {
-          display: flex;
-          align-items: center;
-          gap: 11px;
-          text-decoration: none;
-          min-width: 0;
-        }
-
-        .brand-symbol {
-          width: 39px;
-          height: 39px;
+          gap: 12px;
+          padding: 0 22px;
           flex-shrink: 0;
-          display: grid;
-          place-items: center;
-          border-radius: 12px;
-          color: white;
-          background: linear-gradient(145deg, #d5b36b, #a77a28);
-          font-size: 22px;
-          font-weight: 800;
-          box-shadow: 0 4px 10px #bd91382b;
         }
 
-        .brand-text strong {
-          display: block;
-          color: #292820;
+        .brand-logo {
+          width: 43px;
+          height: 43px;
+          flex-shrink: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 13px;
+          background: linear-gradient(135deg, #e7b844, #c99420);
+          color: #fff;
+          font-size: 25px;
+          font-weight: 800;
+          box-shadow: 0 5px 14px rgba(201,148,32,.2);
+        }
+
+        .brand-text h2 {
+          margin: 0;
           font-size: 21px;
-          letter-spacing: -1px;
-          line-height: 1.1;
-        }
-
-        .brand-text strong span {
-          color: var(--gold);
-        }
-
-        .brand-text small {
-          display: block;
-          margin-top: 5px;
-          color: #a99b7e;
-          font-size: 8px;
           font-weight: 800;
+          color: #242424;
+          letter-spacing: -0.7px;
+        }
+
+        .brand-text span {
+          font-size: 9px;
+          font-weight: 700;
+          color: #b18a32;
           letter-spacing: 2px;
         }
 
-        .collapse-button,
-        .mobile-close {
-          width: 27px;
-          height: 27px;
-          border: 1px solid #eee9df;
-          border-radius: 7px;
-          background: #fff;
-          color: #8f8062;
-          cursor: pointer;
-          font-size: 17px;
+        .collapsed .brand-area {
+          padding: 0;
+          justify-content: center;
         }
 
-        .collapse-button:hover,
-        .mobile-close:hover {
-          background: var(--gold-light);
-          color: var(--gold-dark);
-        }
-
-        .mobile-close {
-          display: none;
-          font-size: 22px;
+        .sidebar-divider {
+          height: 1px;
+          background: #f0eee8;
+          margin: 0 18px 15px;
         }
 
         .sidebar-navigation {
           flex: 1;
           overflow-y: auto;
-          overflow-x: hidden;
-          padding: 8px 0 15px;
-          scrollbar-width: thin;
-          scrollbar-color: #e8dfcc transparent;
+          padding: 0 13px;
         }
 
-        .menu-group {
-          margin-top: 18px;
+        .nav-section {
+          margin-bottom: 26px;
         }
 
-        .menu-heading {
-          padding: 0 12px;
-          margin: 0 0 10px;
-          color: #aaa397;
-          font-size: 9px;
+        .section-heading {
+          padding-left: 12px;
+          margin: 12px 0;
+          color: #aaa69d;
+          font-size: 10px;
           font-weight: 800;
-          letter-spacing: 1.45px;
-          white-space: nowrap;
+          letter-spacing: 1.4px;
         }
 
-        .menu-items {
-          display: grid;
-          gap: 4px;
-        }
-
-        .nav-item {
-          position: relative;
-          min-height: 43px;
-          padding: 0 12px;
+        .nav-link {
+          height: 45px;
+          margin-bottom: 5px;
+          padding: 0 13px;
+          border-radius: 9px;
           display: flex;
           align-items: center;
           gap: 13px;
-          border-radius: 9px;
-          color: #77736b;
+          position: relative;
           text-decoration: none;
-          font-size: 12px;
+          color: #77766f;
+          font-size: 13px;
           font-weight: 600;
-          transition: background 0.2s, color 0.2s;
-          white-space: nowrap;
+          transition: 0.2s;
         }
 
-        .nav-item:hover {
-          color: var(--gold-dark);
-          background: #fbf8f1;
+        .nav-link:hover {
+          background: #fbf8ef;
+          color: #b58a27;
         }
 
-        .nav-item.active {
-          color: #9e7426;
-          background: #f8f1e2;
+        .nav-link.active {
+          background: #fbf5e6;
+          color: #b58a27;
           font-weight: 700;
         }
 
         .nav-icon {
-          width: 21px;
+          width: 23px;
           flex-shrink: 0;
           text-align: center;
-          font-size: 18px;
-          line-height: 1;
-        }
-
-        .nav-label {
-          overflow: hidden;
-          text-overflow: ellipsis;
+          font-size: 19px;
         }
 
         .active-indicator {
-          width: 5px;
-          height: 5px;
-          margin-left: auto;
-          flex-shrink: 0;
-          border-radius: 50%;
-          background: var(--gold);
+          position: absolute;
+          right: 0;
+          width: 3px;
+          height: 23px;
+          border-radius: 5px 0 0 5px;
+          background: #d6a52e;
         }
 
-        .preferences-group {
-          padding-top: 15px;
-          border-top: 1px solid #f0ede7;
+        .collapsed .nav-link {
+          justify-content: center;
+          padding: 0;
         }
 
-        /* SIDEBAR FOOTER */
-        .sidebar-footer {
-          padding-top: 13px;
-          border-top: 1px solid #f0ede7;
+        .collapsed .nav-icon {
+          font-size: 21px;
         }
 
-        .store-link {
-          min-height: 42px;
+        .sidebar-bottom {
+          padding: 14px;
+          border-top: 1px solid #f0eee8;
+        }
+
+        .support-card {
+          padding: 15px;
           margin-bottom: 13px;
-          padding: 0 12px;
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          border: 1px solid #eee4d1;
-          border-radius: 9px;
-          color: #98712c;
-          text-decoration: none;
+          background: linear-gradient(135deg, #fff9e9, #fffdf8);
+          border: 1px solid #f1e6c9;
+          border-radius: 12px;
+        }
+
+        .support-icon {
+          color: #c39731;
+          font-size: 21px;
+        }
+
+        .support-card h4 {
+          margin: 8px 0 5px;
+          font-size: 13px;
+        }
+
+        .support-card p {
+          margin: 0 0 10px;
+          color: #8c8980;
+          font-size: 11px;
+          line-height: 1.5;
+        }
+
+        .support-card a {
+          color: #a77d1e;
           font-size: 11px;
           font-weight: 700;
-          transition: 0.2s;
+          text-decoration: none;
         }
 
-        .store-link:hover {
-          background: #fbf7ed;
-          border-color: #d9c49a;
-        }
-
-        .store-icon {
-          width: 21px;
-          text-align: center;
-          font-size: 17px;
-        }
-
-        .profile-card {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 13px 5px;
-          border-top: 1px solid #f0ede7;
-        }
-
-        .profile-avatar,
-        .topbar-avatar {
-          width: 36px;
-          height: 36px;
-          flex-shrink: 0;
-          display: grid;
-          place-items: center;
-          border-radius: 11px;
-          color: #946b23;
-          background: #f5ecd9;
-          font-size: 14px;
-          font-weight: 800;
-        }
-
-        .profile-info {
-          min-width: 0;
-          flex: 1;
-        }
-
-        .profile-info strong,
-        .profile-info span {
-          display: block;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .profile-info strong {
-          font-size: 11px;
-          color: #343128;
-        }
-
-        .profile-info span {
-          margin-top: 4px;
-          color: #99948a;
-          font-size: 10px;
-        }
-
-        .profile-menu-icon {
-          color: #48a879;
-          font-size: 9px;
-        }
-
-        .logout-button {
+        .collapse-button {
           width: 100%;
-          min-height: 37px;
-          padding: 0 12px;
+          height: 39px;
           display: flex;
           align-items: center;
-          gap: 12px;
-          border: 0;
+          justify-content: center;
+          gap: 10px;
+          border: 1px solid #eeeae1;
           border-radius: 8px;
-          background: transparent;
-          color: #9b7770;
-          text-align: left;
+          background: white;
+          color: #777;
           font-size: 11px;
-          font-weight: 600;
           cursor: pointer;
         }
 
-        .logout-button:hover {
-          background: #fff5f3;
-          color: #b44d40;
+        .collapse-button:hover {
+          background: #fbf8ef;
+          color: #b58a27;
         }
 
-        .logout-button > span:first-child {
-          width: 21px;
-          text-align: center;
-          font-size: 17px;
+        .close-mobile {
+          display: none;
         }
 
-        .logout-button:disabled {
-          opacity: 0.6;
-          cursor: wait;
-        }
+        /* MAIN */
 
-        /* MAIN AREA */
         .admin-main {
-          min-width: 0;
-          flex: 1;
-          display: flex;
-          flex-direction: column;
+          min-height: 100vh;
+          margin-left: 260px;
+          transition: margin-left 0.25s ease;
         }
 
-        .topbar {
-          min-height: 94px;
-          padding: 15px 34px;
+        .admin-main.expanded {
+          margin-left: 82px;
+        }
+
+        .admin-topbar {
+          height: 86px;
+          padding: 0 32px;
+          background: #fff;
+          border-bottom: 1px solid #eeeae1;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 20px;
-          background: #fff;
-          border-bottom: 1px solid var(--border);
+          position: sticky;
+          top: 0;
+          z-index: 50;
         }
 
         .topbar-left {
           display: flex;
           align-items: center;
-          gap: 13px;
-          min-width: 0;
-        }
-
-        .page-heading {
-          min-width: 0;
+          gap: 15px;
         }
 
         .breadcrumb {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          color: #aaa49a;
+          margin-bottom: 5px;
+          color: #aaa69d;
           font-size: 10px;
-          font-weight: 500;
         }
 
-        .breadcrumb strong {
-          color: #9b772f;
-          font-weight: 700;
+        .breadcrumb span {
+          padding: 0 6px;
+          color: #d1a43b;
         }
 
-        .breadcrumb-separator {
-          color: #d1ccc3;
-        }
-
-        .page-heading h1 {
-          margin: 6px 0 0;
-          color: #292820;
+        .topbar-left h1 {
+          margin: 0;
+          color: #242424;
           font-size: 21px;
           font-weight: 750;
-          letter-spacing: -0.6px;
-        }
-
-        .page-heading p {
-          margin: 4px 0 0;
-          color: #969187;
-          font-size: 10px;
+          letter-spacing: -0.5px;
         }
 
         .topbar-right {
           display: flex;
           align-items: center;
-          gap: 17px;
-          flex-shrink: 0;
+          gap: 20px;
         }
 
-        .workspace-status {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          color: #77756d;
-          font-size: 10px;
-          font-weight: 600;
-        }
-
-        .status-dot {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          background: #37a66b;
-          box-shadow: 0 0 0 3px #37a66b19;
-        }
-
-        .topbar-divider {
-          height: 28px;
-          width: 1px;
-          background: #eeeae2;
-        }
-
-        .visit-store-button {
-          min-height: 37px;
-          padding: 0 14px;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          border: 1px solid #e8d9b9;
+        .store-button {
+          padding: 10px 15px;
+          border: 1px solid #e8d9b5;
           border-radius: 8px;
-          color: #98712c;
+          color: #a77d1e;
           background: #fffdf8;
           text-decoration: none;
-          font-size: 10px;
+          font-size: 11px;
           font-weight: 700;
           transition: 0.2s;
         }
 
-        .visit-store-button:hover {
-          background: #f8f1e2;
-          border-color: #d7c18f;
+        .store-button:hover {
+          background: #fbf3df;
         }
 
-        .topbar-avatar {
-          width: 35px;
+        .store-button span {
+          margin-right: 6px;
+        }
+
+        .topbar-divider {
           height: 35px;
+          width: 1px;
+          background: #eeeae1;
+        }
+
+        .admin-profile {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .profile-avatar {
+          height: 39px;
+          width: 39px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
           border-radius: 50%;
-          font-size: 12px;
+          background: #f7edcf;
+          border: 1px solid #eddfb6;
+          color: #a77d1e;
+          font-weight: 800;
+          font-size: 16px;
+        }
+
+        .profile-details {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .profile-details strong {
+          font-size: 11px;
+          color: #34332f;
+        }
+
+        .profile-details span {
+          font-size: 10px;
+          color: #aaa69d;
+        }
+
+        .logout-button {
+          width: 36px;
+          height: 36px;
+          border: 1px solid #eeeae1;
+          border-radius: 8px;
+          background: white;
+          color: #777;
+          font-size: 18px;
+          cursor: pointer;
+        }
+
+        .logout-button:hover {
+          color: #d14b4b;
+          background: #fff5f5;
+        }
+
+        .logout-button:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .admin-content {
+          min-height: calc(100vh - 145px);
+          padding: 28px 32px;
+        }
+
+        .admin-footer {
+          min-height: 59px;
+          padding: 15px 32px;
+          border-top: 1px solid #eeeae1;
+          background: #fff;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          color: #aaa69d;
+          font-size: 10px;
+        }
+
+        .admin-footer p {
+          margin: 0;
+        }
+
+        .admin-footer b {
+          color: #d4a32d;
         }
 
         .mobile-menu-button {
           display: none;
-          width: 36px;
-          height: 36px;
-          border: 1px solid #eee9df;
-          border-radius: 8px;
-          background: #fff;
-          color: #8e6d32;
-          cursor: pointer;
-          font-size: 17px;
         }
 
-        /* PAGE CONTENT */
-        .page-content {
-          width: 100%;
-          max-width: 1700px;
-          margin: 0 auto;
-          padding: 30px 34px;
-          flex: 1;
-        }
-
-        .admin-footer {
-          min-height: 48px;
-          padding: 12px 34px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          border-top: 1px solid #eeece7;
-          color: #a09b91;
-          background: #fff;
-          font-size: 9px;
-        }
-
-        .mobile-overlay {
+        .sidebar-backdrop {
           display: none;
-        }
-
-        /* COLLAPSED DESKTOP SIDEBAR */
-        .sidebar-collapsed .sidebar {
-          width: 82px;
-          min-width: 82px;
-          padding-left: 10px;
-          padding-right: 10px;
-        }
-
-        .sidebar-collapsed .sidebar-header {
-          justify-content: center;
-          padding-left: 0;
-          padding-right: 0;
-        }
-
-        .sidebar-collapsed .brand {
-          justify-content: center;
-        }
-
-        .sidebar-collapsed .brand-text,
-        .sidebar-collapsed .menu-heading,
-        .sidebar-collapsed .nav-label,
-        .sidebar-collapsed .profile-info,
-        .sidebar-collapsed .profile-menu-icon {
-          display: none;
-        }
-
-        .sidebar-collapsed .collapse-button {
-          position: absolute;
-          right: 5px;
-          top: 6px;
-          width: 19px;
-          height: 19px;
-          font-size: 13px;
-        }
-
-        .sidebar-collapsed .nav-item {
-          justify-content: center;
-          padding: 0;
-        }
-
-        .sidebar-collapsed .active-indicator {
-          position: absolute;
-          right: 7px;
-          width: 5px;
-          height: 5px;
-        }
-
-        .sidebar-collapsed .store-link {
-          justify-content: center;
-          padding: 0;
-        }
-
-        .sidebar-collapsed .profile-card {
-          justify-content: center;
-        }
-
-        .sidebar-collapsed .logout-button {
-          justify-content: center;
-          padding: 0;
         }
 
         /* RESPONSIVE */
-        @media (max-width: 1050px) {
-          .sidebar {
-            width: 230px;
-            min-width: 230px;
+
+        @media (max-width: 900px) {
+          .admin-sidebar {
+            width: 250px;
           }
 
-          .topbar {
-            padding-left: 22px;
-            padding-right: 22px;
+          .admin-main {
+            margin-left: 250px;
           }
 
-          .page-content {
-            padding: 25px 22px;
+          .admin-sidebar.collapsed {
+            width: 76px;
+          }
+
+          .admin-main.expanded {
+            margin-left: 76px;
+          }
+
+          .admin-topbar {
+            padding: 0 20px;
+          }
+
+          .admin-content {
+            padding: 22px 20px;
+          }
+
+          .topbar-right {
+            gap: 12px;
           }
         }
 
-        @media (max-width: 760px) {
-          .sidebar,
-          .sidebar-collapsed .sidebar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 275px;
-            min-width: 275px;
-            height: 100dvh;
-            padding: 20px 15px;
-            transform: translateX(-105%);
-            transition: transform 0.28s ease;
-            box-shadow: none;
+        @media (max-width: 650px) {
+          .admin-sidebar,
+          .admin-sidebar.collapsed {
+            width: 260px;
+            transform: translateX(-100%);
+            transition: transform 0.25s ease;
           }
 
-          .sidebar.mobile-open,
-          .sidebar-collapsed .sidebar.mobile-open {
+          .admin-sidebar.mobile-open {
             transform: translateX(0);
-            box-shadow: 12px 0 40px #0000001a;
           }
 
-          .sidebar-collapsed .brand-text,
-          .sidebar-collapsed .menu-heading,
-          .sidebar-collapsed .nav-label,
-          .sidebar-collapsed .profile-info,
-          .sidebar-collapsed .profile-menu-icon {
+          .admin-main,
+          .admin-main.expanded {
+            margin-left: 0;
+          }
+
+          .sidebar-backdrop {
             display: block;
-          }
-
-          .sidebar-collapsed .sidebar-header {
-            justify-content: space-between;
-          }
-
-          .sidebar-collapsed .brand {
-            justify-content: flex-start;
-          }
-
-          .sidebar-collapsed .nav-item {
-            justify-content: flex-start;
-            padding: 0 12px;
-          }
-
-          .sidebar-collapsed .store-link {
-            justify-content: flex-start;
-            padding: 0 12px;
-          }
-
-          .sidebar-collapsed .profile-card {
-            justify-content: flex-start;
-          }
-
-          .sidebar-collapsed .logout-button {
-            justify-content: flex-start;
-            padding: 0 12px;
-          }
-
-          .sidebar-collapsed .active-indicator {
-            position: static;
-            margin-left: auto;
-          }
-
-          .collapse-button {
-            display: none;
-          }
-
-          .mobile-close {
-            display: block;
-          }
-
-          .mobile-overlay {
             position: fixed;
             inset: 0;
-            display: block;
-            width: 100%;
-            height: 100%;
-            padding: 0;
-            border: 0;
-            background: #17150f70;
-            z-index: 25;
+            z-index: 90;
+            background: rgba(0,0,0,0.35);
           }
 
-          .topbar {
-            min-height: 78px;
-            padding: 12px 15px;
-            gap: 10px;
+          .close-mobile {
+            display: block;
+            margin-left: auto;
+            border: 0;
+            background: transparent;
+            font-size: 18px;
+            color: #777;
+            cursor: pointer;
           }
 
           .mobile-menu-button {
             display: block;
-            flex-shrink: 0;
+            width: 36px;
+            height: 36px;
+            border: 1px solid #eeeae1;
+            border-radius: 8px;
+            background: white;
+            font-size: 18px;
+            cursor: pointer;
           }
 
-          .page-heading h1 {
+          .admin-topbar {
+            height: 72px;
+            padding: 0 14px;
+          }
+
+          .topbar-left h1 {
             font-size: 17px;
-          }
-
-          .page-heading p {
-            font-size: 9px;
           }
 
           .breadcrumb {
             font-size: 9px;
           }
 
-          .workspace-status,
+          .store-button {
+            display: none;
+          }
+
           .topbar-divider,
-          .topbar-avatar {
+          .profile-details {
             display: none;
           }
 
           .topbar-right {
-            gap: 0;
+            gap: 9px;
           }
 
-          .visit-store-button {
-            min-height: 34px;
-            padding: 0 9px;
-            font-size: 9px;
+          .profile-avatar {
+            height: 34px;
+            width: 34px;
           }
 
-          .page-content {
-            padding: 20px 14px;
+          .admin-content {
+            padding: 18px 13px;
           }
 
           .admin-footer {
-            padding: 12px 15px;
-            font-size: 8px;
-          }
-        }
-
-        @media (max-width: 420px) {
-          .page-heading p {
-            display: none;
-          }
-
-          .breadcrumb {
-            gap: 5px;
-            font-size: 8px;
-          }
-
-          .page-heading h1 {
-            margin-top: 4px;
-            font-size: 16px;
-          }
-
-          .visit-store-button {
-            padding: 0 8px;
+            padding: 14px;
+            flex-direction: column;
+            align-items: flex-start;
           }
         }
       `}</style>
