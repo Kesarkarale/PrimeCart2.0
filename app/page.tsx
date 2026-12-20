@@ -166,7 +166,9 @@ const deals = [
   },
 ];
 
-function getProductImage(imageUrl) {
+function getProductImage(
+  imageUrl: string | null | undefined
+): string | null {
   if (!imageUrl) return null;
 
   if (
@@ -180,7 +182,7 @@ function getProductImage(imageUrl) {
   return `/products/${imageUrl}`;
 }
 
-function formatTime(seconds) {
+function formatTime(seconds: number) {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const secs = seconds % 60;
@@ -191,22 +193,21 @@ function formatTime(seconds) {
     seconds: String(secs).padStart(2, "0"),
   };
 }
-
 export default function HomePage() {
   const router = useRouter();
 
-  const supabase = useMemo(
-    () =>
-      createBrowserClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL,
-        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-      ),
-    []
-  );
+ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+
+const supabase = useMemo(
+  () => createBrowserClient(supabaseUrl, supabaseKey),
+  []
+);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [search, setSearch] = useState("");
+const [searchProducts, setSearchProducts] = useState<Product[]>([]);
   const [searchProducts, setSearchProducts] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
@@ -270,38 +271,40 @@ export default function HomePage() {
   }, [search, supabase]);
 
   // Search submit
-  const handleSearch = async (event) => {
-    event?.preventDefault();
+const handleSearch = async (
+  event?: React.FormEvent<HTMLFormElement>
+) => {
+  event?.preventDefault();
 
-    const query = search.trim();
-    if (!query) return;
+  const query = search.trim();
+  if (!query) return;
 
-    try {
-      const { data: userData } = await supabase.auth.getUser();
+  try {
+    const { data: userData } = await supabase.auth.getUser();
 
-      const { count } = await supabase
-        .from("products")
-        .select("id", { count: "exact", head: true })
-        .eq("is_active", true)
-        .ilike("name", `%${query}%`);
+    const { count } = await supabase
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .eq("is_active", true)
+      .ilike("name", `%${query}%`);
 
-      await supabase.from("search_history").insert({
-        user_id: userData?.user?.id || null,
-        search_query: query,
-        results_count: count || 0,
-        has_results: (count || 0) > 0,
-      });
-    } catch (error) {
-      console.warn("Search history was not saved:", error);
-    }
+    await supabase.from("search_history").insert({
+      user_id: userData?.user?.id || null,
+      search_query: query,
+      results_count: count || 0,
+      has_results: (count || 0) > 0,
+    });
+  } catch (error) {
+    console.warn("Search history was not saved:", error);
+  }
 
-    setSearchOpen(false);
-    setMenuOpen(false);
+  setSearchOpen(false);
+  setMenuOpen(false);
 
-    router.push(
-      `/dashboard/products?search=${encodeURIComponent(query)}`
-    );
-  };
+  router.push(
+    `/dashboard/products?search=${encodeURIComponent(query)}`
+  );
+};
 
   // Flash deals timer
   useEffect(() => {
@@ -314,15 +317,16 @@ export default function HomePage() {
 
   const formattedTime = formatTime(timeLeft);
 
-  const handleSubscribe = (event) => {
-    event.preventDefault();
+ const handleSubscribe = (
+  event: React.FormEvent<HTMLFormElement>
+) => {
+  event.preventDefault();
 
-    if (!email.trim()) return;
+  if (!email.trim()) return;
 
-    setSubscribed(true);
-    setEmail("");
-  };
-
+  setSubscribed(true);
+  setEmail("");
+};
   return (
     <main className="min-h-screen w-full overflow-x-hidden bg-[#faf8f3] pb-20 text-[#171512] md:pb-0">
 
