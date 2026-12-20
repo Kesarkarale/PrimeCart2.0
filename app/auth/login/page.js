@@ -2,7 +2,6 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -40,7 +39,7 @@ function LoginForm() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleLogin(e: FormEvent<HTMLFormElement>) {
+  async function handleLogin(e) {
     e.preventDefault();
     setError("");
 
