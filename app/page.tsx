@@ -196,14 +196,18 @@ function formatTime(seconds: number) {
 export default function HomePage() {
   const router = useRouter();
 
- const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseKey =
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-const supabase = useMemo(
-  () => createBrowserClient(supabaseUrl, supabaseKey),
-  []
-);
+const supabase = useMemo(() => {
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error(
+      "Supabase environment variables are missing. Check .env.local"
+    );
+  }
+
+  return createBrowserClient(supabaseUrl, supabaseKey);
+}, []);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
