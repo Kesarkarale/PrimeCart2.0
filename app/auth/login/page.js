@@ -846,89 +846,46 @@ function LoginForm() {
       `}</style>
 
       <main className="login-page">
+ <div
+        className="
+          mx-auto
+          grid
+          w-full
+          max-w-[1370px]
+          overflow-hidden
+          rounded-[22px]
+          bg-white
+          shadow-[0_8px_40px_rgba(0,0,0,0.08)]
 
-        {/* RIGHT GOLDEN BANNER */}
+          lg:min-h-[720px]
+          lg:grid-cols-[1fr_1fr]
+        "
+      >
+        {/* left GOLDEN BANNER */}
 
-        <section className="login-brand">
+ <div
+          className="
+            relative
+            hidden
+            overflow-hidden
+            bg-[#f4efe7]
+            lg:block
+          "
+        >
+          <img
+            src="/login-banner.png"
+            alt="PrimeCart"
+            className="
+              absolute
+              inset-0
+              h-full
+              w-full
+              object-cover
+            "
+          />
+        </div>
 
-          <div className="login-brand-logo">
-            <div className="login-brand-icon">
-              <ShoppingBag size={25} />
-            </div>
-
-            <div>
-              <h2>PrimeCart</h2>
-              <span>THE SMARTER WAY TO SHOP</span>
-            </div>
-          </div>
-
-          <div className="login-brand-content">
-
-            <div className="login-brand-tag">
-              <Sparkles size={14} />
-              PREMIUM SHOPPING EXPERIENCE
-            </div>
-
-            <h1>
-              Shopping made
-              <br />
-              <span>extraordinary.</span>
-            </h1>
-
-            <p>
-              Discover amazing products, enjoy exclusive deals
-              and experience smarter shopping with PrimeCart.
-            </p>
-
-            <div className="login-brand-visual">
-
-              <div className="login-visual-circle">
-                <div className="login-visual-shopping">
-                  <ShoppingBag size={65} strokeWidth={1.5} />
-                </div>
-              </div>
-
-              <div className="login-floating-card login-floating-one">
-                <Star size={17} color="#bd9135" />
-                Premium Quality
-              </div>
-
-              <div className="login-floating-card login-floating-two">
-                <Zap size={17} color="#bd9135" />
-                Exclusive Deals
-              </div>
-
-            </div>
-          </div>
-
-          <div>
-            <div className="login-brand-benefits">
-
-              <div className="login-benefit">
-                <ShieldCheck size={17} />
-                Secure Shopping
-              </div>
-
-              <div className="login-benefit">
-                <Star size={17} />
-                Exclusive Deals
-              </div>
-
-              <div className="login-benefit">
-                <Truck size={17} />
-                Easy Checkout
-              </div>
-
-            </div>
-
-            <div className="login-brand-copy">
-              Premium shopping. Better experiences. © 2026 PrimeCart
-            </div>
-          </div>
-
-        </section>
-
-        {/* LEFT LOGIN FORM */}
+        {/* right LOGIN FORM */}
 
         <section className="login-form-panel">
 
@@ -1197,7 +1154,7 @@ function LoginForm() {
           </div>
 
         </section>
-
+      </div>
       </main>
     </>
   );
