@@ -122,8 +122,7 @@ function LoginForm() {
 
       router.refresh();
 
-    } catch (err: unknown) {
-      setError(
+   } catch (err) {
         err instanceof Error
           ? err.message
           : "Login failed. Please try again."
