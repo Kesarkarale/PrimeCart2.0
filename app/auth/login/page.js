@@ -148,7 +148,7 @@ function LoginForm() {
 
       if (googleError) throw googleError;
 
-    } catch (err: unknown) {
+    } catch (err) {
       setError(
         err instanceof Error
           ? err.message
