@@ -207,6 +207,7 @@ const supabase = useMemo(
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+   const [search, setSearch] = useState("");
 const [searchProducts, setSearchProducts] = useState<Product[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
