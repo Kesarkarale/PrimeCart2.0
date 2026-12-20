@@ -122,15 +122,15 @@ function LoginForm() {
 
       router.refresh();
 
-   } catch (err) {
-        err instanceof Error
-          ? err.message
-          : "Login failed. Please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
+  } catch (err) {
+  setError(
+    err instanceof Error
+      ? err.message
+      : "Login failed. Please try again."
+  );
+} finally {
+  setLoading(false);
+}
 
   async function handleGoogleLogin() {
     setError("");
