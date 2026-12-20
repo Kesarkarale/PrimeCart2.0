@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ChangeEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -28,6 +29,17 @@ import {
   Clock,
   PackageCheck,
 } from "lucide-react";
+
+type Product = {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  original_price: number | null;
+  image_url: string | null;
+  brand: string | null;
+  short_description: string | null;
+};
 
 const categories = [
   {
@@ -201,7 +213,8 @@ export default function HomePage() {
   const [timeLeft, setTimeLeft] = useState(2 * 60 * 60 + 18 * 60 + 45);
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
-
+  const [suggestions, setSuggestions] = useState<Product[]>([]);
+  
   // Live product search
   useEffect(() => {
     const query = search.trim();
