@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, Suspense } from "react";
+import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -11,18 +12,18 @@ import {
   EyeOff,
   ArrowRight,
   LoaderCircle,
-  UserRound,
   ShieldCheck,
   CheckCircle2,
   Sparkles,
   ShoppingBag,
-  Crown,
   Truck,
   Star,
-  Zap
+  Zap,
 } from "lucide-react";
 
 import { createClient } from "../../../lib/supabase/client";
+
+type LoginRole = "user" | "admin";
 
 function LoginForm() {
   const router = useRouter();
@@ -31,7 +32,7 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("user");
+  const [role, setRole] = useState<LoginRole>("user");
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
 
@@ -39,12 +40,22 @@ function LoginForm() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleLogin(e) {
+  async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
 
-    if (!email.trim() || !password) {
+    const cleanEmail = email.trim().toLowerCase();
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+    if (!cleanEmail || !password) {
       setError("Please enter your email and password.");
+      return;
+    }
+
+    if (!emailRegex.test(cleanEmail)) {
+      setError("Please enter a valid email address.");
       return;
     }
 
@@ -53,12 +64,31 @@ function LoginForm() {
     try {
       const { data, error: loginError } =
         await supabase.auth.signInWithPassword({
-          email: email.trim().toLowerCase(),
-          password
+          email: cleanEmail,
+          password,
         });
 
-      if (loginError) throw loginError;
+      if (loginError) {
+        const message = loginError.message.toLowerCase();
 
+        if (message.includes("invalid login credentials")) {
+          throw new Error("Incorrect email or password.");
+        }
+
+        if (message.includes("email not confirmed")) {
+          throw new Error(
+            "Please verify your email before logging in."
+          );
+        }
+
+        throw new Error(loginError.message);
+      }
+
+      if (!data.user) {
+        throw new Error("Unable to verify your account.");
+      }
+
+      // Get user profile and role
       const { data: profile, error: profileError } =
         await supabase
           .from("profiles")
@@ -68,10 +98,12 @@ function LoginForm() {
 
       if (profileError || !profile) {
         await supabase.auth.signOut();
-        throw new Error("Your account profile was not found.");
+        throw new Error(
+          "Your account profile was not found. Please contact support."
+        );
       }
 
-      const finalRole = profile.role;
+      const finalRole = profile.role as LoginRole;
 
       if (role === "admin" && finalRole !== "admin") {
         await supabase.auth.signOut();
@@ -93,8 +125,12 @@ function LoginForm() {
 
       router.refresh();
 
-    } catch (err) {
-      setError(err.message || "Login failed. Please try again.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Login failed. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -110,14 +146,18 @@ function LoginForm() {
           provider: "google",
           options: {
             redirectTo:
-              `${window.location.origin}/auth/callback`
-          }
+              `${window.location.origin}/auth/callback`,
+          },
         });
 
       if (googleError) throw googleError;
 
-    } catch (err) {
-      setError(err.message || "Google login failed.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Google login failed."
+      );
       setGoogleLoading(false);
     }
   }
@@ -138,22 +178,33 @@ function LoginForm() {
         .login-page {
           min-height: 100vh;
           display: grid;
-          grid-template-columns: .95fr 1.05fr;
+          grid-template-columns: 1.05fr .95fr;
           background: #fff;
           color: #252525;
         }
 
-        /* LEFT BRAND PANEL */
+        /* RIGHT GOLDEN BRAND BANNER */
 
         .login-brand {
+          grid-column: 2;
+          grid-row: 1;
           min-height: 100vh;
           padding: 45px 55px;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
           background:
-            radial-gradient(circle at 80% 20%, rgba(255,255,255,.9), transparent 35%),
-            linear-gradient(145deg,#fffaf0,#f8edcf 55%,#f2dfad);
+            radial-gradient(
+              circle at 80% 20%,
+              rgba(255,255,255,.9),
+              transparent 35%
+            ),
+            linear-gradient(
+              145deg,
+              #fffaf0,
+              #f8edcf 55%,
+              #f2dfad
+            );
           position: relative;
           overflow: hidden;
         }
@@ -231,8 +282,6 @@ function LoginForm() {
           line-height: 1.9;
           max-width: 410px;
         }
-
-        /* SHOPPING VISUAL */
 
         .login-brand-visual {
           height: 235px;
@@ -321,11 +370,13 @@ function LoginForm() {
           color: #9a8966;
         }
 
-        /* RIGHT LOGIN PANEL */
+        /* LEFT LOGIN PANEL */
 
         .login-form-panel {
+          grid-column: 1;
+          grid-row: 1;
           min-height: 100vh;
-          padding: 35px 25px;
+          padding: 35px 30px;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -334,8 +385,12 @@ function LoginForm() {
 
         .login-container {
           width: 100%;
-          max-width: 445px;
-          padding: 15px 0;
+          max-width: 465px;
+          padding: 32px;
+          background: #fff;
+          border: 1px solid #f0e5ca;
+          border-radius: 20px;
+          box-shadow: 0 15px 45px rgba(166,128,45,.10);
         }
 
         .login-header {
@@ -602,7 +657,7 @@ function LoginForm() {
           to { transform: rotate(360deg); }
         }
 
-        /* DIVIDER + GOOGLE */
+        /* GOOGLE LOGIN */
 
         .login-divider {
           display: flex;
@@ -699,13 +754,21 @@ function LoginForm() {
 
         /* RESPONSIVE */
 
-        @media(max-width: 900px) {
+        @media(max-width: 1000px) {
           .login-page {
-            grid-template-columns: .8fr 1.2fr;
+            grid-template-columns: 1fr 1fr;
           }
 
           .login-brand {
             padding: 35px 25px;
+          }
+
+          .login-form-panel {
+            padding: 25px 18px;
+          }
+
+          .login-container {
+            padding: 25px 20px;
           }
 
           .login-brand-content h1 {
@@ -723,9 +786,22 @@ function LoginForm() {
             flex-direction: column;
           }
 
-          .login-brand {
+          .login-form-panel {
+            order: 1;
             min-height: auto;
-            padding: 24px 22px;
+            padding: 30px 16px;
+          }
+
+          .login-container {
+            max-width: 480px;
+            padding: 24px 18px;
+            border-radius: 16px;
+          }
+
+          .login-brand {
+            order: 2;
+            min-height: auto;
+            padding: 25px 22px;
           }
 
           .login-brand-content {
@@ -771,11 +847,6 @@ function LoginForm() {
             margin-top: 18px;
           }
 
-          .login-form-panel {
-            min-height: auto;
-            padding: 35px 20px;
-          }
-
           .login-header h2 {
             font-size: 26px;
           }
@@ -784,7 +855,7 @@ function LoginForm() {
 
       <main className="login-page">
 
-        {/* LEFT BRANDING PANEL */}
+        {/* RIGHT GOLDEN BANNER */}
 
         <section className="login-brand">
 
@@ -839,7 +910,6 @@ function LoginForm() {
           </div>
 
           <div>
-
             <div className="login-brand-benefits">
 
               <div className="login-benefit">
@@ -862,12 +932,11 @@ function LoginForm() {
             <div className="login-brand-copy">
               Premium shopping. Better experiences. © 2026 PrimeCart
             </div>
-
           </div>
 
         </section>
 
-        {/* RIGHT LOGIN PANEL */}
+        {/* LEFT LOGIN FORM */}
 
         <section className="login-form-panel">
 
@@ -887,8 +956,6 @@ function LoginForm() {
               </p>
 
             </div>
-
-            {/* SUCCESS MESSAGES */}
 
             {searchParams.get("registered") === "1" && (
               <div className="login-success">
@@ -920,7 +987,9 @@ function LoginForm() {
 
               <button
                 type="button"
-                className={`login-role-card ${role === "user" ? "selected" : ""}`}
+                className={`login-role-card ${
+                  role === "user" ? "selected" : ""
+                }`}
                 onClick={() => {
                   setRole("user");
                   setError("");
@@ -942,7 +1011,9 @@ function LoginForm() {
 
               <button
                 type="button"
-                className={`login-role-card ${role === "admin" ? "selected" : ""}`}
+                className={`login-role-card ${
+                  role === "admin" ? "selected" : ""
+                }`}
                 onClick={() => {
                   setRole("admin");
                   setError("");
@@ -973,17 +1044,26 @@ function LoginForm() {
 
               <div className="login-field">
 
-                <label>Email Address</label>
+                <label htmlFor="login-email">
+                  Email Address
+                </label>
 
                 <div className="login-input">
                   <Mail size={18} />
 
                   <input
-                    type="email"
+                    id="login-email"
+                    type="text"
+                    inputMode="email"
                     placeholder="you@example.com"
                     value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    autoComplete="email"
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setError("");
+                    }}
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     required
                   />
                 </div>
@@ -993,7 +1073,9 @@ function LoginForm() {
               <div className="login-field">
 
                 <div className="login-label-row">
-                  <label>Password</label>
+                  <label htmlFor="login-password">
+                    Password
+                  </label>
 
                   <Link href="/auth/forgot-password">
                     Forgot password?
@@ -1005,10 +1087,14 @@ function LoginForm() {
                   <Lock size={18} />
 
                   <input
+                    id="login-password"
                     type={showPassword ? "text" : "password"}
                     placeholder="Enter your password"
                     value={password}
-                    onChange={e => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setError("");
+                    }}
                     autoComplete="current-password"
                     required
                   />
@@ -1035,7 +1121,7 @@ function LoginForm() {
                 <input
                   type="checkbox"
                   checked={remember}
-                  onChange={e => setRemember(e.target.checked)}
+                  onChange={(e) => setRemember(e.target.checked)}
                 />
 
                 <span>Remember me</span>
@@ -1045,7 +1131,7 @@ function LoginForm() {
               {/* ERROR */}
 
               {error && (
-                <div className="login-error">
+                <div className="login-error" role="alert">
                   <ShieldCheck size={17} />
                   {error}
                 </div>
@@ -1056,7 +1142,7 @@ function LoginForm() {
               <button
                 type="submit"
                 className="login-submit"
-                disabled={loading}
+                disabled={loading || googleLoading}
               >
 
                 {loading ? (
@@ -1088,7 +1174,7 @@ function LoginForm() {
               type="button"
               className="login-google"
               onClick={handleGoogleLogin}
-              disabled={googleLoading}
+              disabled={googleLoading || loading}
             >
 
               {googleLoading ? (
@@ -1106,7 +1192,9 @@ function LoginForm() {
 
             <div className="login-switch">
               Don't have an account?
-              <Link href="/auth/register"> Create Account</Link>
+              <Link href="/auth/register">
+                {" "}Create Account
+              </Link>
             </div>
 
             <div className="login-security">
