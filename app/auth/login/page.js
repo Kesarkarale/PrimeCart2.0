@@ -100,7 +100,7 @@ function LoginForm() {
         );
       }
 
-      const finalRole = profile.role as LoginRole;
+    const finalRole = profile.role;
 
       if (role === "admin" && finalRole !== "admin") {
         await supabase.auth.signOut();
