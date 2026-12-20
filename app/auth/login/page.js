@@ -29,7 +29,7 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<LoginRole>("user");
+  const [role, setRole] = useState("user");
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
 
@@ -37,13 +37,12 @@ function LoginForm() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // EMAIL AND PASSWORD LOGIN
   async function handleLogin(e) {
     e.preventDefault();
     setError("");
 
     const cleanEmail = email.trim().toLowerCase();
-
-    // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
     if (!cleanEmail || !password) {
@@ -85,7 +84,7 @@ function LoginForm() {
         throw new Error("Unable to verify your account.");
       }
 
-      // Get user profile and role
+      // FETCH USER PROFILE
       const { data: profile, error: profileError } =
         await supabase
           .from("profiles")
@@ -100,8 +99,9 @@ function LoginForm() {
         );
       }
 
-    const finalRole = profile.role;
+      const finalRole = profile.role;
 
+      // ADMIN ROLE VALIDATION
       if (role === "admin" && finalRole !== "admin") {
         await supabase.auth.signOut();
         throw new Error(
@@ -109,6 +109,7 @@ function LoginForm() {
         );
       }
 
+      // CUSTOMER ROLE VALIDATION
       if (role === "user" && finalRole !== "user") {
         await supabase.auth.signOut();
         throw new Error(
@@ -116,22 +117,25 @@ function LoginForm() {
         );
       }
 
+      // REDIRECT
       router.replace(
         finalRole === "admin" ? "/admin" : "/dashboard"
       );
 
       router.refresh();
 
-  } catch (err) {
-  setError(
-    err instanceof Error
-      ? err.message
-      : "Login failed. Please try again."
-  );
-} finally {
-  setLoading(false);
-}
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Login failed. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
 
+  // GOOGLE LOGIN
   async function handleGoogleLogin() {
     setError("");
     setGoogleLoading(true);
@@ -141,12 +145,13 @@ function LoginForm() {
         await supabase.auth.signInWithOAuth({
           provider: "google",
           options: {
-            redirectTo:
-              `${window.location.origin}/auth/callback`,
+            redirectTo: `${window.location.origin}/auth/callback`,
           },
         });
 
-      if (googleError) throw googleError;
+      if (googleError) {
+        throw googleError;
+      }
 
     } catch (err) {
       setError(
@@ -154,6 +159,7 @@ function LoginForm() {
           ? err.message
           : "Google login failed."
       );
+
       setGoogleLoading(false);
     }
   }
@@ -179,7 +185,7 @@ function LoginForm() {
           color: #252525;
         }
 
-        /* RIGHT GOLDEN BRAND BANNER */
+        /* RIGHT BRAND BANNER */
 
         .login-brand {
           grid-column: 2;
@@ -190,17 +196,8 @@ function LoginForm() {
           flex-direction: column;
           justify-content: space-between;
           background:
-            radial-gradient(
-              circle at 80% 20%,
-              rgba(255,255,255,.9),
-              transparent 35%
-            ),
-            linear-gradient(
-              145deg,
-              #fffaf0,
-              #f8edcf 55%,
-              #f2dfad
-            );
+            radial-gradient(circle at 80% 20%, rgba(255,255,255,.9), transparent 35%),
+            linear-gradient(145deg, #fffaf0, #f8edcf 55%, #f2dfad);
           position: relative;
           overflow: hidden;
         }
@@ -588,7 +585,7 @@ function LoginForm() {
           accent-color: #bd9135;
         }
 
-        /* STATUS MESSAGES */
+        /* STATUS */
 
         .login-success {
           padding: 11px;
@@ -640,7 +637,8 @@ function LoginForm() {
           box-shadow: 0 9px 20px rgba(174,132,40,.27);
         }
 
-        .login-submit:disabled {
+        .login-submit:disabled,
+        .login-google:disabled {
           opacity: .65;
           cursor: not-allowed;
         }
@@ -650,10 +648,12 @@ function LoginForm() {
         }
 
         @keyframes login-spin {
-          to { transform: rotate(360deg); }
+          to {
+            transform: rotate(360deg);
+          }
         }
 
-        /* GOOGLE LOGIN */
+        /* GOOGLE */
 
         .login-divider {
           display: flex;
@@ -696,11 +696,6 @@ function LoginForm() {
           background: #fffdf8;
         }
 
-        .login-google:disabled {
-          opacity: .65;
-          cursor: not-allowed;
-        }
-
         .login-google-icon {
           font-size: 19px;
           font-weight: 900;
@@ -720,6 +715,7 @@ function LoginForm() {
           color: #ae8129;
           font-weight: 800;
           text-decoration: none;
+          margin-left: 4px;
         }
 
         .login-security {
@@ -1049,7 +1045,7 @@ function LoginForm() {
 
                   <input
                     id="login-email"
-                    type="text"
+                    type="email"
                     inputMode="email"
                     placeholder="you@example.com"
                     value={email}
@@ -1189,7 +1185,7 @@ function LoginForm() {
             <div className="login-switch">
               Don't have an account?
               <Link href="/auth/register">
-                {" "}Create Account
+                Create Account
               </Link>
             </div>
 
