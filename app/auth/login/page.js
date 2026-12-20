@@ -22,8 +22,6 @@ import {
 
 import { createClient } from "../../../lib/supabase/client";
 
-type LoginRole = "user" | "admin";
-
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
