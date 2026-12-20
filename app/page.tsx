@@ -1,4 +1,4 @@
-
+  
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -472,11 +472,12 @@ const handleSearch = async (
                       >
                         <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#faf8f3]">
                           {getProductImage(product.image_url) ? (
-                            <img
-                              src={getProductImage(product.image_url)}
+                            <Image
+                              src={getProductImage(product.image_url) || "/product-placeholder.png"}
                               alt={product.name}
-                              className="h-full w-full object-contain"
-                            />
+                              fill
+                              className="object-contain"
+                                />
                           ) : (
                             <ShoppingBag size={20} />
                           )}
