@@ -318,7 +318,7 @@ export default function LoginPage() {
             <button
               className={activeTab === "register" ? "tab active" : "tab"}
               onClick={() => {
-                setActiveTab("register");
+                setActiveTab("/auth/register");
                 setMessage({ type: "", text: "" });
               }}
               type="button"
@@ -510,7 +510,7 @@ export default function LoginPage() {
               <>
                 Don’t have an account?
                 <button onClick={() => {
-                  setActiveTab("register");
+                  setActiveTab("/auth/register");
                   setMessage({ type: "", text: "" });
                 }}>
                   Register now
