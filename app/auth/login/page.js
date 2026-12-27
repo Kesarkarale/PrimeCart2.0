@@ -23,15 +23,26 @@ export default function LoginPage() {
     confirmPassword: "",
   });
 
-  const updateField = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  };
-
   const cleanEmail = form.email.trim().toLowerCase();
 
   const validEmail = (email) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
+  const updateField = (e) => {
+    setForm((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
+  };
+
+  const switchTab = (tab) => {
+    setActiveTab(tab);
+    setMessage({ type: "", text: "" });
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+  };
+
+  // GET USER PROFILE
   const getProfile = async (userId) => {
     const { data, error } = await supabase
       .from("profiles")
@@ -40,25 +51,35 @@ export default function LoginPage() {
       .maybeSingle();
 
     if (error) throw error;
-    if (!data) throw new Error("Your account profile was not found.");
+
+    if (!data) {
+      throw new Error(
+        "Account profile not found. Please contact support."
+      );
+    }
 
     return data;
   };
 
-  const redirectUser = async (user) => {
+  // ROLE-BASED REDIRECT
+  const redirectUser = async (user, selectedRole = role) => {
     const profile = await getProfile(user.id);
 
     if (profile.is_active === false) {
       await supabase.auth.signOut();
-      throw new Error("Your account is inactive. Please contact support.");
+      throw new Error(
+        "Your account is inactive. Please contact support."
+      );
     }
 
     const actualRole = String(profile.role || "").toLowerCase();
 
-    if (role === "admin") {
+    if (selectedRole === "admin") {
       if (actualRole !== "admin") {
         await supabase.auth.signOut();
-        throw new Error("Access denied. This account is not an administrator.");
+        throw new Error(
+          "Access denied. This account is not an administrator."
+        );
       }
 
       router.replace("/admin");
@@ -67,39 +88,51 @@ export default function LoginPage() {
 
     if (!["customer", "user"].includes(actualRole)) {
       await supabase.auth.signOut();
-      throw new Error("This account cannot access the customer dashboard.");
+      throw new Error(
+        "This account cannot access the customer dashboard."
+      );
     }
 
     router.replace("/dashboard");
   };
 
+  // LOGIN
   const handleLogin = async (e) => {
     e.preventDefault();
     setMessage({ type: "", text: "" });
 
     if (!validEmail(cleanEmail)) {
-      setMessage({ type: "error", text: "Please enter a valid email address." });
+      setMessage({
+        type: "error",
+        text: "Please enter a valid email address.",
+      });
       return;
     }
 
     if (!form.password) {
-      setMessage({ type: "error", text: "Please enter your password." });
+      setMessage({
+        type: "error",
+        text: "Please enter your password.",
+      });
       return;
     }
 
     try {
       setLoading(true);
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password: form.password,
-      });
+      const { data, error } =
+        await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password: form.password,
+        });
 
       if (error) throw error;
 
-      if (!data.user) throw new Error("Unable to login.");
+      if (!data.user) {
+        throw new Error("Unable to login.");
+      }
 
-      await redirectUser(data.user);
+      await redirectUser(data.user, role);
     } catch (error) {
       setMessage({
         type: "error",
@@ -110,17 +143,24 @@ export default function LoginPage() {
     }
   };
 
+  // REGISTER - CUSTOMER ONLY
   const handleRegister = async (e) => {
     e.preventDefault();
     setMessage({ type: "", text: "" });
 
     if (form.fullName.trim().length < 2) {
-      setMessage({ type: "error", text: "Please enter your full name." });
+      setMessage({
+        type: "error",
+        text: "Please enter your full name.",
+      });
       return;
     }
 
     if (!validEmail(cleanEmail)) {
-      setMessage({ type: "error", text: "Please enter a valid email address." });
+      setMessage({
+        type: "error",
+        text: "Please enter a valid email address.",
+      });
       return;
     }
 
@@ -133,7 +173,10 @@ export default function LoginPage() {
     }
 
     if (form.password !== form.confirmPassword) {
-      setMessage({ type: "error", text: "Passwords do not match." });
+      setMessage({
+        type: "error",
+        text: "Passwords do not match.",
+      });
       return;
     }
 
@@ -159,6 +202,13 @@ export default function LoginPage() {
           type: "success",
           text: "Registration successful! Please check your email to verify your account.",
         });
+
+        setForm({
+          fullName: "",
+          email: cleanEmail,
+          password: "",
+          confirmPassword: "",
+        });
       } else if (data.user && data.session) {
         setMessage({
           type: "success",
@@ -166,6 +216,8 @@ export default function LoginPage() {
         });
 
         router.replace("/dashboard");
+      } else {
+        throw new Error("Unable to create your account.");
       }
     } catch (error) {
       setMessage({
@@ -177,6 +229,7 @@ export default function LoginPage() {
     }
   };
 
+  // FORGOT PASSWORD
   const handleForgotPassword = async () => {
     setMessage({ type: "", text: "" });
 
@@ -191,9 +244,10 @@ export default function LoginPage() {
     try {
       setLoading(true);
 
-      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: `${window.location.origin}/auth/update-password`,
-      });
+      const { error } =
+        await supabase.auth.resetPasswordForEmail(cleanEmail, {
+          redirectTo: `${window.location.origin}/auth/update-password`,
+        });
 
       if (error) throw error;
 
@@ -202,15 +256,20 @@ export default function LoginPage() {
         text: "Password reset link sent. Please check your email.",
       });
     } catch (error) {
-      setMessage({ type: "error", text: error.message });
+      setMessage({
+        type: "error",
+        text: error.message || "Unable to send reset link.",
+      });
     } finally {
       setLoading(false);
     }
   };
 
+  // GOOGLE / GITHUB LOGIN
   const handleOAuth = async (provider) => {
     try {
       setLoading(true);
+      setMessage({ type: "", text: "" });
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
@@ -221,7 +280,10 @@ export default function LoginPage() {
 
       if (error) throw error;
     } catch (error) {
-      setMessage({ type: "error", text: error.message });
+      setMessage({
+        type: "error",
+        text: error.message || "Social login failed.",
+      });
       setLoading(false);
     }
   };
@@ -231,17 +293,24 @@ export default function LoginPage() {
       <div className="background-circle circle-one" />
       <div className="background-circle circle-two" />
 
+      {/* HEADER */}
       <header className="top-header">
         <a href="/" className="brand">
           <img src="/logo.png" alt="PrimeCart Logo" />
-          <span>Prime<span>Cart</span></span>
+          <span>
+            Prime<span>Cart</span>
+          </span>
         </a>
 
         <a href="/" className="home-link">
           <svg viewBox="0 0 24 24" fill="none">
-            <path d="M3 10.5L12 3l9 7.5M5.5 9v11h13V9M9.5 20v-6h5v6"
-              stroke="currentColor" strokeWidth="2"
-              strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M3 10.5L12 3l9 7.5M5.5 9v11h13V9M9.5 20v-6h5v6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
           Back to Home
         </a>
@@ -249,9 +318,10 @@ export default function LoginPage() {
 
       <section className="auth-card">
 
-        {/* LEFT BRAND SECTION */}
+        {/* LEFT BRAND PANEL */}
         <div className="brand-panel">
           <div className="brand-content">
+
             <div className="brand-tag">
               <span>✦</span> Smart Shopping, Better Living
             </div>
@@ -272,10 +342,12 @@ export default function LoginPage() {
                 <span>♧</span>
                 <p>Fast & Free<br />Delivery</p>
               </div>
+
               <div className="feature">
                 <span>♢</span>
                 <p>Secure<br />Payments</p>
               </div>
+
               <div className="feature">
                 <span>♧</span>
                 <p>24/7<br />Support</p>
@@ -284,53 +356,60 @@ export default function LoginPage() {
 
             <div className="shopping-art">
               <div className="art-glow" />
+
               <div className="gift gift-left">🎁</div>
+
               <div className="shopping-cart">
                 <div className="cart-handle" />
+
                 <div className="cart-body">
                   <span className="bag bag-one">🛍️</span>
                   <span className="bag bag-two">🛍️</span>
                 </div>
+
                 <div className="cart-base" />
                 <div className="cart-wheel wheel-one" />
                 <div className="cart-wheel wheel-two" />
               </div>
+
               <div className="gift gift-right">🎁</div>
             </div>
+
           </div>
         </div>
 
-        {/* RIGHT FORM SECTION */}
+        {/* RIGHT FORM PANEL */}
         <div className="form-panel">
 
+          {/* LOGIN / REGISTER TABS */}
           <div className="auth-tabs">
+
             <button
-              className={activeTab === "login" ? "tab active" : "tab"}
-              onClick={() => {
-                setActiveTab("login");
-                setMessage({ type: "", text: "" });
-              }}
               type="button"
+              className={activeTab === "login" ? "tab active" : "tab"}
+              onClick={() => switchTab("login")}
             >
               <span>♟</span> Login
             </button>
 
             <button
-              className={activeTab === "register" ? "tab active" : "tab"}
-              onClick={() => {
-                setActiveTab("/auth/register");
-                setMessage({ type: "", text: "" });
-              }}
               type="button"
+              className={activeTab === "register" ? "tab active" : "tab"}
+              onClick={() => switchTab("register")}
             >
               <span>☑</span> Register
             </button>
+
           </div>
 
+          {/* HEADING */}
           <div className="form-heading">
             <h2>
-              {activeTab === "login" ? "Welcome Back!" : "Create Account"}
+              {activeTab === "login"
+                ? "Welcome Back!"
+                : "Create Account"}
             </h2>
+
             <p>
               {activeTab === "login"
                 ? "Sign in to continue your PrimeCart journey"
@@ -338,41 +417,69 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {/* ROLE SELECTION - LOGIN ONLY */}
           {activeTab === "login" && (
             <div className="role-selection">
+
               <button
                 type="button"
-                className={role === "customer" ? "role-card selected" : "role-card"}
+                className={
+                  role === "customer"
+                    ? "role-card selected"
+                    : "role-card"
+                }
                 onClick={() => setRole("customer")}
               >
                 <span className="role-icon">♟</span>
+
                 <span className="role-text">
                   <strong>Customer</strong>
                   <small>Shop & Explore</small>
                 </span>
-                {role === "customer" && <span className="role-check">✓</span>}
+
+                {role === "customer" && (
+                  <span className="role-check">✓</span>
+                )}
               </button>
 
               <button
                 type="button"
-                className={role === "admin" ? "role-card selected" : "role-card"}
+                className={
+                  role === "admin"
+                    ? "role-card selected"
+                    : "role-card"
+                }
                 onClick={() => setRole("admin")}
               >
                 <span className="role-icon admin-icon">⬟</span>
+
                 <span className="role-text">
                   <strong>Admin</strong>
                   <small>Manage & Control</small>
                 </span>
-                {role === "admin" && <span className="role-check">✓</span>}
+
+                {role === "admin" && (
+                  <span className="role-check">✓</span>
+                )}
               </button>
+
             </div>
           )}
 
-          <form onSubmit={activeTab === "login" ? handleLogin : handleRegister}>
+          {/* AUTH FORM */}
+          <form
+            onSubmit={
+              activeTab === "login"
+                ? handleLogin
+                : handleRegister
+            }
+          >
 
+            {/* FULL NAME - REGISTER ONLY */}
             {activeTab === "register" && (
               <div className="input-group">
                 <span className="input-icon">♙</span>
+
                 <input
                   type="text"
                   name="fullName"
@@ -385,8 +492,10 @@ export default function LoginPage() {
               </div>
             )}
 
+            {/* EMAIL */}
             <div className="input-group">
               <span className="input-icon">✉</span>
+
               <input
                 type="email"
                 name="email"
@@ -398,17 +507,24 @@ export default function LoginPage() {
               />
             </div>
 
+            {/* PASSWORD */}
             <div className="input-group">
               <span className="input-icon">♙</span>
+
               <input
                 type={showPassword ? "text" : "password"}
                 name="password"
                 placeholder="Password"
                 value={form.password}
                 onChange={updateField}
-                autoComplete={activeTab === "login" ? "current-password" : "new-password"}
+                autoComplete={
+                  activeTab === "login"
+                    ? "current-password"
+                    : "new-password"
+                }
                 required
               />
+
               <button
                 type="button"
                 className="eye-button"
@@ -419,11 +535,15 @@ export default function LoginPage() {
               </button>
             </div>
 
+            {/* CONFIRM PASSWORD */}
             {activeTab === "register" && (
               <div className="input-group">
                 <span className="input-icon">♙</span>
+
                 <input
-                  type={showConfirmPassword ? "text" : "password"}
+                  type={
+                    showConfirmPassword ? "text" : "password"
+                  }
                   name="confirmPassword"
                   placeholder="Confirm Password"
                   value={form.confirmPassword}
@@ -431,10 +551,13 @@ export default function LoginPage() {
                   autoComplete="new-password"
                   required
                 />
+
                 <button
                   type="button"
                   className="eye-button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  onClick={() =>
+                    setShowConfirmPassword(!showConfirmPassword)
+                  }
                   aria-label="Toggle confirm password visibility"
                 >
                   {showConfirmPassword ? "◉" : "◎"}
@@ -442,8 +565,10 @@ export default function LoginPage() {
               </div>
             )}
 
+            {/* LOGIN OPTIONS */}
             {activeTab === "login" && (
               <div className="form-options">
+
                 <label className="remember">
                   <input type="checkbox" />
                   Remember Me
@@ -453,19 +578,26 @@ export default function LoginPage() {
                   type="button"
                   className="forgot-button"
                   onClick={handleForgotPassword}
+                  disabled={loading}
                 >
                   Forgot Password?
                 </button>
+
               </div>
             )}
 
+            {/* MESSAGE */}
             {message.text && (
-              <div className={`message ${message.type}`}>
-                {message.type === "success" ? "✓ " : "!"}
+              <div
+                className={`message ${message.type}`}
+                role="alert"
+              >
+                {message.type === "success" ? "✓ " : "! "}
                 {message.text}
               </div>
             )}
 
+            {/* SUBMIT */}
             <button
               type="submit"
               className="submit-button"
@@ -477,8 +609,10 @@ export default function LoginPage() {
                 ? "Login  →"
                 : "Create Account  →"}
             </button>
+
           </form>
 
+          {/* SOCIAL LOGIN */}
           <div className="divider">
             <span />
             <p>or continue with</p>
@@ -486,6 +620,7 @@ export default function LoginPage() {
           </div>
 
           <div className="social-buttons">
+
             <button
               type="button"
               onClick={() => handleOAuth("google")}
@@ -503,35 +638,42 @@ export default function LoginPage() {
               <span className="github-icon">●</span>
               Continue with GitHub
             </button>
+
           </div>
 
+          {/* BOTTOM SWITCH */}
           <div className="bottom-text">
+
             {activeTab === "login" ? (
               <>
                 Don’t have an account?
-                <button onClick={() => {
-                  setActiveTab("/auth/register");
-                  setMessage({ type: "", text: "" });
-                }}>
+
+                <button
+                  type="button"
+                  onClick={() => switchTab("register")}
+                >
                   Register now
                 </button>
               </>
             ) : (
               <>
                 Already have an account?
-                <button onClick={() => {
-                  setActiveTab("login");
-                  setMessage({ type: "", text: "" });
-                }}>
+
+                <button
+                  type="button"
+                  onClick={() => switchTab("login")}
+                >
                   Login now
                 </button>
               </>
             )}
+
           </div>
 
         </div>
       </section>
 
+      {/* STYLES */}
       <style jsx>{`
         * {
           box-sizing: border-box;
@@ -789,8 +931,13 @@ export default function LoginPage() {
           bottom: -20px;
         }
 
-        .wheel-one { left: 85px; }
-        .wheel-two { right: 28px; }
+        .wheel-one {
+          left: 85px;
+        }
+
+        .wheel-two {
+          right: 28px;
+        }
 
         .gift {
           position: absolute;
@@ -799,8 +946,13 @@ export default function LoginPage() {
           z-index: 2;
         }
 
-        .gift-left { left: 0; }
-        .gift-right { right: 0; }
+        .gift-left {
+          left: 0;
+        }
+
+        .gift-right {
+          right: 0;
+        }
 
         .form-panel {
           padding: 25px clamp(28px, 5vw, 65px);
@@ -906,8 +1058,14 @@ export default function LoginPage() {
           min-width: 0;
         }
 
-        .role-text strong { font-size: 15px; }
-        .role-text small { font-size: 12px; color: #777; }
+        .role-text strong {
+          font-size: 15px;
+        }
+
+        .role-text small {
+          font-size: 12px;
+          color: #777;
+        }
 
         .role-check {
           margin-left: auto;
