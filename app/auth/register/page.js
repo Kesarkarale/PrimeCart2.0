@@ -10,7 +10,6 @@ export default function RegisterPage() {
   const [role, setRole] = useState("customer");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -19,6 +18,33 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
+
+  const EyeIcon = ({ visible }) => (
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {visible ? (
+        <>
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      ) : (
+        <>
+          <path d="m3 3 18 18" />
+          <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+          <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7s-3.5 7-10 7c-1.2 0-2.3-.2-3.3-.6" />
+          <path d="M6.2 6.2C3.5 8 2 12 2 12s.7 1.5 2.2 3" />
+        </>
+      )}
+    </svg>
+  );
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -37,13 +63,10 @@ export default function RegisterPage() {
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setMessage("Please enter a valid email address.");
-      return;
-    }
+    const cleanEmail = email.trim().toLowerCase();
 
-    if (phone && !/^[0-9+\-\s()]{10,15}$/.test(phone.trim())) {
-      setMessage("Please enter a valid phone number.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setMessage("Please enter a valid email address.");
       return;
     }
 
@@ -65,15 +88,12 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const cleanEmail = email.trim().toLowerCase();
-
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
         options: {
           data: {
             full_name: name.trim(),
-            phone: phone.trim(),
           },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
@@ -88,11 +108,14 @@ export default function RegisterPage() {
 
       setSuccess(true);
       setMessage(
-        "Your account has been created! Please check your email to verify your account before logging in."
+        "Account created successfully! Please check your email and verify your account before logging in."
       );
 
+      setName("");
+      setEmail("");
       setPassword("");
       setConfirmPassword("");
+      setAgree(false);
     } catch (error) {
       setMessage(error.message || "Registration failed. Please try again.");
     } finally {
@@ -105,7 +128,7 @@ export default function RegisterPage() {
       <div className="background-circle circle-one" />
       <div className="background-circle circle-two" />
 
-      {/* Header */}
+      {/* HEADER */}
       <header className="register-header">
         <a href="/" className="brand">
           <span className="brand-icon">🛒</span>
@@ -115,17 +138,24 @@ export default function RegisterPage() {
         </a>
 
         <a href="/" className="home-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="2" width="19" height="19">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            width="19"
+            height="19"
+          >
             <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z" />
           </svg>
           Back to Home
         </a>
       </header>
 
+      {/* MAIN CONTAINER */}
       <section className="register-container">
 
-        {/* Left Panel */}
+        {/* LEFT BRANDING PANEL */}
         <div className="left-panel">
           <div className="left-content">
             <div className="tagline">
@@ -163,6 +193,7 @@ export default function RegisterPage() {
             </div>
           </div>
 
+          {/* SHOPPING CART ILLUSTRATION */}
           <div className="shopping-scene">
             <div className="scene-glow" />
 
@@ -170,10 +201,13 @@ export default function RegisterPage() {
 
             <div className="cart-illustration">
               <div className="cart-items">🛍️ 🎀</div>
+
               <div className="cart-basket">
                 <span>✦</span>
               </div>
+
               <div className="cart-handle" />
+
               <div className="cart-wheel wheel-one" />
               <div className="cart-wheel wheel-two" />
             </div>
@@ -187,22 +221,32 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        {/* Right Panel */}
+        {/* RIGHT REGISTER PANEL */}
         <div className="right-panel">
 
-          {/* Tabs */}
+          {/* LOGIN / REGISTER TABS */}
           <div className="auth-tabs">
-            <a href="/login" className="tab">
-              <svg viewBox="0 0 24 24" fill="currentColor"
-                width="25" height="25">
+            <a href="/auth/login" className="tab">
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                width="25"
+                height="25"
+              >
                 <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-8 2.2-8 5v3h16v-3c0-2.8-3.6-5-8-5Z" />
               </svg>
               Login
             </a>
 
             <button className="tab active" type="button">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2" width="24" height="24">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                width="24"
+                height="24"
+              >
                 <path d="M12 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10" />
                 <path d="m16 3 5 5L10 19l-5 1 1-5Z" />
               </svg>
@@ -215,7 +259,7 @@ export default function RegisterPage() {
             <p>Join PrimeCart and start shopping today!</p>
           </div>
 
-          {/* Role Selection */}
+          {/* ROLE SELECTION */}
           <div className="role-selection">
             <button
               type="button"
@@ -254,15 +298,28 @@ export default function RegisterPage() {
 
           {role === "admin" && (
             <div className="admin-notice">
-              Admin accounts must be created by an authorized administrator.
+              Admin accounts can only be created by an authorized
+              administrator.
             </div>
           )}
 
-          {/* Registration Form */}
+          {/* REGISTRATION FORM */}
           <form onSubmit={handleRegister} className="register-form">
 
+            {/* FULL NAME */}
             <div className="input-box">
-              <span className="input-icon">♙</span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                width="22"
+                height="22"
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21v-2a8 8 0 0 1 16 0v2Z" />
+              </svg>
+
               <input
                 type="text"
                 placeholder="Full Name"
@@ -273,9 +330,16 @@ export default function RegisterPage() {
               />
             </div>
 
+            {/* EMAIL */}
             <div className="input-box">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.8" width="22" height="22">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                width="22"
+                height="22"
+              >
                 <rect x="3" y="5" width="18" height="14" rx="2" />
                 <path d="m3 7 9 6 9-6" />
               </svg>
@@ -290,25 +354,16 @@ export default function RegisterPage() {
               />
             </div>
 
+            {/* PASSWORD WITH EYE ICON */}
             <div className="input-box">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.8" width="22" height="22">
-                <path d="M5 4h14v16H5z" />
-                <path d="M8 8h8M8 12h8" />
-              </svg>
-
-              <input
-                type="tel"
-                placeholder="Phone Number"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                autoComplete="tel"
-              />
-            </div>
-
-            <div className="input-box">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.8" width="22" height="22">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                width="22"
+                height="22"
+              >
                 <rect x="4" y="10" width="16" height="11" rx="2" />
                 <path d="M8 10V7a4 4 0 0 1 8 0v3" />
               </svg>
@@ -328,13 +383,20 @@ export default function RegisterPage() {
                 onClick={() => setShowPassword(!showPassword)}
                 aria-label="Toggle password visibility"
               >
-                {showPassword ? "◉" : "◉"}
+                <EyeIcon visible={showPassword} />
               </button>
             </div>
 
+            {/* CONFIRM PASSWORD WITH EYE ICON */}
             <div className="input-box">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.8" width="22" height="22">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                width="22"
+                height="22"
+              >
                 <rect x="4" y="10" width="16" height="11" rx="2" />
                 <path d="M8 10V7a4 4 0 0 1 8 0v3" />
               </svg>
@@ -351,32 +413,43 @@ export default function RegisterPage() {
               <button
                 type="button"
                 className="password-toggle"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                onClick={() =>
+                  setShowConfirmPassword(!showConfirmPassword)
+                }
                 aria-label="Toggle confirm password visibility"
               >
-                {showConfirmPassword ? "◉" : "◉"}
+                <EyeIcon visible={showConfirmPassword} />
               </button>
             </div>
 
+            {/* TERMS */}
             <label className="terms">
               <input
                 type="checkbox"
                 checked={agree}
                 onChange={(e) => setAgree(e.target.checked)}
               />
+
               <span>
-                I agree to the <a href="/terms">Terms & Conditions</a>
-                {" "}and <a href="/privacy">Privacy Policy</a>.
+                I agree to the
+                {" "}
+                <a href="/terms">Terms & Conditions</a>
+                {" "}and{" "}
+                <a href="/privacy">Privacy Policy</a>.
               </span>
             </label>
 
+            {/* MESSAGE */}
             {message && (
-              <div className={`message-box ${success ? "success" : ""}`}
-                role="alert">
+              <div
+                className={`message-box ${success ? "success" : ""}`}
+                role="alert"
+              >
                 {message}
               </div>
             )}
 
+            {/* REGISTER BUTTON */}
             <button
               type="submit"
               className="register-button"
@@ -389,12 +462,12 @@ export default function RegisterPage() {
 
           <div className="bottom-text">
             Already have an account?
-            <a href="/login"> Login now</a>
+            <a href="/auth/login"> Login now</a>
           </div>
-
         </div>
       </section>
 
+      {/* CSS */}
       <style jsx global>{`
         * {
           box-sizing: border-box;
@@ -813,7 +886,7 @@ export default function RegisterPage() {
         }
 
         .input-box {
-          min-height: 53px;
+          min-height: 55px;
           border: 1.5px solid #dedede;
           border-radius: 12px;
           display: flex;
@@ -827,6 +900,10 @@ export default function RegisterPage() {
         .input-box:focus-within {
           border-color: #c18a13;
           box-shadow: 0 0 0 3px rgba(193,138,19,.09);
+        }
+
+        .input-box > svg {
+          flex-shrink: 0;
         }
 
         .input-box input {
@@ -844,16 +921,20 @@ export default function RegisterPage() {
           color: #85838a;
         }
 
-        .input-icon {
-          font-size: 23px;
-        }
-
         .password-toggle {
           border: none;
           background: transparent;
           color: #555;
           cursor: pointer;
-          font-size: 19px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 5px;
+          flex-shrink: 0;
+        }
+
+        .password-toggle:hover {
+          color: #bd850d;
         }
 
         .terms {
@@ -943,6 +1024,12 @@ export default function RegisterPage() {
           font-weight: 700;
           text-decoration: none;
           margin-left: 4px;
+        }
+
+        .home-link:hover,
+        .bottom-text a:hover,
+        .terms a:hover {
+          color: #bd850d;
         }
 
         @media (max-width: 1000px) {
