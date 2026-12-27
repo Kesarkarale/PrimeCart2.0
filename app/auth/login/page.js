@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from " @Lib/Supabase/client";
+import { createClient } from " @/Lib/Supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
