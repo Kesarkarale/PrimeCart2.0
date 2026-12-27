@@ -3,93 +3,121 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
-  UserRound, Mail, Lock, Eye, EyeOff,
-  ArrowRight, LoaderCircle, ShieldCheck,
-  CheckCircle2, Sparkles, ShoppingBag,
-  Crown, Truck, Star, Zap
+  UserRound,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  LoaderCircle,
+  ShieldCheck,
+  CheckCircle2,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  Truck,
+  Zap,
 } from "lucide-react";
 import { createClient } from "../../../lib/supabase/client";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const supabase = createClient();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState("user");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [agree, setAgree] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-async function handleRegister(e) {
-  e.preventDefault();
-  setError("");
+  async function handleRegister(e) {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
 
-  const cleanName = name.trim();
-  const cleanEmail = email.trim().toLowerCase();
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
 
-  if (!cleanName) {
-    setError("Please enter your full name.");
-    return;
-  }
-
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-  if (!emailPattern.test(cleanEmail)) {
-    setError("Please enter a valid email address.");
-    return;
-  }
-
-  if (password.length < 8) {
-    setError("Password must contain at least 8 characters.");
-    return;
-  }
-
-  if (password !== confirmPassword) {
-    setError("Passwords do not match.");
-    return;
-  }
-
-  if (!agree) {
-    setError("Please accept Terms and Privacy Policy.");
-    return;
-  }
-
-  setLoading(true);
-
-  try {
-    const { data, error: signupError } =
-      await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-        options: {
-          data: {
-            full_name: cleanName,
-          },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/auth/login`,
-        },
-      });
-
-    if (signupError) {
-      console.error("Supabase Signup Error:", signupError);
-      throw signupError;
+    if (cleanName.length < 2) {
+      setError("Please enter your full name.");
+      return;
     }
 
-    router.replace("/auth/login?registered=1");
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  } catch (err) {
-    console.error("Registration failed:", err);
-    setError(err.message || "Registration failed. Please try again.");
-  } finally {
-    setLoading(false);
+    if (!emailPattern.test(cleanEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    if (password.length < 8) {
+      setError("Password must contain at least 8 characters.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    if (!agree) {
+      setError("Please accept the Terms and Privacy Policy.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const { data, error: signupError } =
+        await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: {
+              full_name: cleanName,
+            },
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=/auth/login`,
+          },
+        });
+
+      if (signupError) {
+        throw signupError;
+      }
+
+      if (!data.user) {
+        throw new Error("Account could not be created. Please try again.");
+      }
+
+      setSuccess(
+        data.session
+          ? "Your account has been created successfully. You can now sign in."
+          : "Registration successful! Please check your email and verify your account before signing in."
+      );
+
+      setName("");
+      setEmail("");
+      setPassword("");
+      setConfirmPassword("");
+      setAgree(false);
+    } catch (err) {
+      console.error("PrimeCart registration error:", err);
+
+      if (err?.message?.toLowerCase().includes("already registered")) {
+        setError("This email is already registered. Please sign in.");
+      } else if (err?.message?.toLowerCase().includes("password")) {
+        setError("Please use a stronger password with at least 8 characters.");
+      } else {
+        setError(err?.message || "Registration failed. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
   }
-}
 
   return (
     <>
@@ -100,199 +128,184 @@ async function handleRegister(e) {
 
         body {
           margin: 0;
-          background: #ffffff !important;
+          background: #fff;
           font-family: Arial, Helvetica, sans-serif;
         }
 
-        .register-page {
+        .pc-register {
           min-height: 100vh;
           display: grid;
           grid-template-columns: 0.95fr 1.05fr;
+          color: #28251f;
           background: #fff;
-          color: #252525;
         }
 
-        /* LEFT BRAND PANEL */
-
-        .register-brand {
+        .pc-brand {
           min-height: 100vh;
-          padding: 45px 55px;
+          padding: 42px 52px 28px;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
+          overflow: hidden;
           background:
             radial-gradient(circle at 80% 20%, rgba(255,255,255,.9), transparent 35%),
             linear-gradient(145deg, #fffaf0, #f8edcf 55%, #f2dfad);
-          position: relative;
-          overflow: hidden;
         }
 
-        .brand-logo {
+        .pc-logo {
           display: flex;
           align-items: center;
           gap: 12px;
         }
 
-        .brand-icon {
-          width: 47px;
-          height: 47px;
-          background: linear-gradient(135deg,#b58a2e,#e4c477);
-          color: white;
-          display: flex;
-          align-items: center;
-          justify-content: center;
+        .pc-logo-icon {
+          width: 48px;
+          height: 48px;
+          display: grid;
+          place-items: center;
+          color: #fff;
           border-radius: 14px;
-          box-shadow: 0 7px 18px rgba(174,132,40,.22);
+          background: linear-gradient(135deg, #b58a2e, #e4c477);
+          box-shadow: 0 8px 20px rgba(174,132,40,.2);
         }
 
-        .brand-logo h2 {
+        .pc-logo h2 {
           margin: 0;
           font-size: 24px;
           font-weight: 850;
-          color: #27231b;
         }
 
-        .brand-logo span {
+        .pc-logo span {
           display: block;
           margin-top: 4px;
-          font-size: 9px;
-          letter-spacing: 2px;
           color: #a17a27;
+          font-size: 9px;
           font-weight: 800;
+          letter-spacing: 2px;
         }
 
-        .brand-content {
-          position: relative;
-          z-index: 2;
-          margin-top: 30px;
+        .pc-brand-content {
+          margin: 35px 0;
         }
 
-        .brand-tag {
+        .pc-tag {
           display: inline-flex;
           align-items: center;
           gap: 8px;
+          padding: 10px 15px;
+          color: #a17b29;
           background: rgba(255,255,255,.7);
           border: 1px solid #e9d7a8;
-          color: #a17b29;
-          padding: 10px 16px;
           border-radius: 30px;
           font-size: 10px;
-          letter-spacing: 1.5px;
           font-weight: 800;
+          letter-spacing: 1.3px;
         }
 
-        .brand-content h1 {
-          font-size: clamp(38px,4vw,56px);
+        .pc-brand-content h1 {
+          max-width: 490px;
+          margin: 25px 0 17px;
+          color: #25221b;
+          font-size: clamp(38px, 4vw, 56px);
           line-height: 1.12;
           letter-spacing: -2px;
-          color: #25221b;
-          margin: 25px 0 17px;
-          max-width: 480px;
         }
 
-        .brand-content h1 span {
+        .pc-brand-content h1 span {
           color: #b58a2e;
         }
 
-        .brand-content > p {
+        .pc-brand-content > p {
+          max-width: 410px;
           color: #776c56;
           font-size: 14px;
           line-height: 1.9;
-          max-width: 410px;
         }
 
-        /* SHOPPING VISUAL */
-
-        .brand-visual {
-          height: 235px;
-          margin-top: 35px;
+        .pc-visual {
+          height: 220px;
+          margin-top: 28px;
           position: relative;
           display: flex;
           align-items: center;
           justify-content: center;
         }
 
-        .visual-circle {
-          width: 210px;
-          height: 210px;
+        .pc-visual-circle {
+          width: 195px;
+          height: 195px;
+          display: grid;
+          place-items: center;
+          border: 1px solid rgba(190,155,78,.2);
           border-radius: 50%;
           background: rgba(255,255,255,.58);
-          border: 1px solid rgba(190,155,78,.2);
-          display: flex;
-          align-items: center;
-          justify-content: center;
           box-shadow: 0 15px 50px rgba(158,119,39,.08);
         }
 
-        .visual-shopping {
-          width: 130px;
-          height: 130px;
-          border-radius: 35px;
-          background: linear-gradient(140deg,#c39b46,#e8cb83);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: white;
+        .pc-visual-bag {
+          width: 125px;
+          height: 125px;
+          display: grid;
+          place-items: center;
+          color: #fff;
+          border-radius: 34px;
+          background: linear-gradient(140deg, #c39b46, #e8cb83);
           transform: rotate(-8deg);
           box-shadow: 0 20px 40px rgba(167,124,37,.25);
         }
 
-        .floating-card {
+        .pc-floating {
           position: absolute;
-          background: white;
-          border: 1px solid #f0e6ce;
-          padding: 12px 16px;
-          border-radius: 12px;
-          box-shadow: 0 10px 25px rgba(0,0,0,.06);
           display: flex;
           align-items: center;
           gap: 9px;
+          padding: 12px 15px;
+          color: #51452c;
+          background: #fff;
+          border: 1px solid #f0e6ce;
+          border-radius: 12px;
+          box-shadow: 0 10px 25px rgba(0,0,0,.06);
           font-size: 11px;
           font-weight: 700;
-          color: #51452c;
         }
 
-        .floating-one {
-          left: 2%;
+        .pc-floating-one {
           top: 20px;
+          left: 2%;
         }
 
-        .floating-two {
+        .pc-floating-two {
           right: 0;
-          bottom: 18px;
+          bottom: 15px;
         }
 
-        .brand-benefits {
+        .pc-benefits {
           display: grid;
-          grid-template-columns: repeat(3,1fr);
+          grid-template-columns: repeat(3, 1fr);
           gap: 12px;
-          position: relative;
-          z-index: 2;
         }
 
-        .brand-benefit {
+        .pc-benefit {
           display: flex;
           align-items: center;
           gap: 7px;
+          color: #756440;
           font-size: 10px;
           font-weight: 700;
-          color: #756440;
         }
 
-        .brand-benefit svg {
-          color: #b18a34;
+        .pc-benefit svg {
           flex-shrink: 0;
+          color: #b18a34;
         }
 
-        .brand-copy {
+        .pc-copy {
           margin-top: 24px;
-          font-size: 10px;
           color: #9a8966;
+          font-size: 10px;
         }
 
-        /* RIGHT FORM PANEL */
-
-        .register-form-panel {
+        .pc-form-panel {
           min-height: 100vh;
           padding: 35px 25px;
           display: flex;
@@ -301,410 +314,295 @@ async function handleRegister(e) {
           background: #fff;
         }
 
-        .register-container {
+        .pc-form-container {
           width: 100%;
-          max-width: 465px;
+          max-width: 440px;
           padding: 15px 0;
         }
 
-        .register-top {
+        .pc-form-heading {
+          margin-bottom: 27px;
           text-align: center;
-          margin-bottom: 25px;
         }
 
-        .register-top-badge {
+        .pc-heading-badge {
           display: inline-flex;
-          gap: 7px;
           align-items: center;
+          gap: 7px;
+          margin-bottom: 14px;
           padding: 8px 14px;
-          border-radius: 30px;
+          color: #a77d25;
           background: #fff9eb;
           border: 1px solid #efdfb9;
-          color: #a77d25;
+          border-radius: 30px;
           font-size: 10px;
           font-weight: 800;
-          letter-spacing: 1.3px;
-          margin-bottom: 14px;
+          letter-spacing: 1.2px;
         }
 
-        .register-top h2 {
+        .pc-form-heading h2 {
           margin: 0 0 8px;
           color: #252525;
           font-size: 30px;
-          letter-spacing: -1px;
           font-weight: 850;
+          letter-spacing: -1px;
         }
 
-        .register-top p {
+        .pc-form-heading p {
           margin: 0;
           color: #929292;
           font-size: 12px;
         }
 
-        .register-form {
+        .pc-form {
           display: flex;
           flex-direction: column;
-          gap: 13px;
+          gap: 15px;
         }
 
-        .register-field {
+        .pc-field {
           display: flex;
           flex-direction: column;
           gap: 7px;
         }
 
-        .register-field > label {
+        .pc-field label {
+          color: #424242;
           font-size: 11px;
           font-weight: 750;
-          color: #424242;
         }
 
-        .register-input {
-          height: 46px;
+        .pc-input {
+          height: 48px;
           padding: 0 13px;
           display: flex;
           align-items: center;
           gap: 10px;
+          color: #bd9135;
+          background: #fff;
           border: 1px solid #e8e5df;
           border-radius: 9px;
-          background: #fff;
-          color: #bd9135;
           transition: .2s;
         }
 
-        .register-input:focus-within {
+        .pc-input:focus-within {
           border-color: #c5a04b;
           box-shadow: 0 0 0 3px rgba(197,160,75,.11);
         }
 
-        .register-input input {
+        .pc-input input {
           width: 100%;
           min-width: 0;
+          padding: 0;
+          color: #292929;
+          background: transparent;
           border: 0;
           outline: none;
-          background: transparent;
-          color: #292929;
           font-size: 12px;
         }
 
-        .register-input input::placeholder {
+        .pc-input input::placeholder {
           color: #aaa;
         }
 
-        .register-eye {
+        .pc-eye {
           display: flex;
-          border: none;
-          background: none;
-          color: #999;
-          cursor: pointer;
           padding: 3px;
-        }
-
-        .register-role-heading {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 8px;
-        }
-
-        .register-role-heading label {
-          font-size: 11px;
-          font-weight: 750;
-          color: #424242;
-        }
-
-        .register-role-heading span {
-          font-size: 10px;
           color: #999;
-        }
-
-        .register-role-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 10px;
-        }
-
-        .register-role-card {
-          position: relative;
-          min-height: 103px;
-          padding: 12px;
-          display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 5px;
-          border: 1px solid #e9e5dc;
-          border-radius: 10px;
-          background: white;
+          background: transparent;
+          border: 0;
           cursor: pointer;
-          transition: .2s;
-          text-align: left;
         }
 
-        .register-role-card:hover {
-          border-color: #c7a453;
-        }
-
-        .register-role-card.selected {
-          background: #fffbf1;
-          border: 1.5px solid #c59d46;
-          box-shadow: 0 3px 12px rgba(189,145,53,.09);
-        }
-
-        .register-role-icon {
-          width: 31px;
-          height: 31px;
-          border-radius: 8px;
-          background: #fff3d7;
-          color: #ad822c;
+        .pc-hint {
           display: flex;
           align-items: center;
-          justify-content: center;
-          margin-bottom: 2px;
-        }
-
-        .register-role-card strong {
-          font-size: 11px;
-          color: #333;
-        }
-
-        .register-role-card small {
-          font-size: 9px;
-          color: #929292;
-        }
-
-        .register-role-check {
-          position: absolute;
-          top: 10px;
-          right: 9px;
-          color: #b58a2e;
-        }
-
-        .register-admin-box {
-          padding: 12px;
-          border: 1px solid #ead9ae;
-          background: #fffcf5;
-          border-radius: 10px;
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-
-        .register-admin-title {
-          display: flex;
-          align-items: center;
-          gap: 7px;
-          color: #a77a18;
-          font-size: 11px;
-          font-weight: 800;
-        }
-
-        .register-admin-box p {
-          font-size: 10px;
-          color: #89806e;
-          margin: 0;
-        }
-
-        .register-hint {
-          display: flex;
           gap: 5px;
-          align-items: center;
           color: #999;
-          font-size: 9px;
+          font-size: 10px;
         }
 
-        .register-terms {
+        .pc-terms {
           display: flex;
           align-items: flex-start;
           gap: 8px;
           color: #777;
           font-size: 10px;
-          line-height: 1.6;
+          line-height: 1.7;
           cursor: pointer;
         }
 
-        .register-terms input {
-          accent-color: #bd9135;
+        .pc-terms input {
           width: 14px;
           height: 14px;
           margin-top: 2px;
           flex-shrink: 0;
+          accent-color: #bd9135;
         }
 
-        .register-terms a {
+        .pc-terms a,
+        .pc-login a {
           color: #ad8128;
-          font-weight: 700;
+          font-weight: 800;
           text-decoration: none;
         }
 
-        .register-error {
-          padding: 10px;
+        .pc-error,
+        .pc-success {
+          padding: 11px;
           display: flex;
           align-items: flex-start;
-          gap: 7px;
-          background: #fff4f4;
-          border: 1px solid #f1cccc;
+          gap: 8px;
           border-radius: 8px;
-          color: #c03939;
           font-size: 11px;
+          line-height: 1.6;
         }
 
-        .register-submit {
-          height: 47px;
-          border: 0;
-          border-radius: 9px;
-          background: linear-gradient(110deg,#ae8129,#d7b65f,#b58a2e);
-          color: white;
+        .pc-error {
+          color: #c03939;
+          background: #fff4f4;
+          border: 1px solid #f1cccc;
+        }
+
+        .pc-success {
+          color: #287a48;
+          background: #f0fbf3;
+          border: 1px solid #ccebd5;
+        }
+
+        .pc-submit {
+          height: 48px;
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 10px;
+          color: #fff;
+          background: linear-gradient(110deg, #ae8129, #d7b65f, #b58a2e);
+          border: 0;
+          border-radius: 9px;
+          box-shadow: 0 6px 15px rgba(174,132,40,.18);
           font-size: 12px;
           font-weight: 800;
           cursor: pointer;
-          box-shadow: 0 6px 15px rgba(174,132,40,.18);
           transition: .2s;
         }
 
-        .register-submit:hover:not(:disabled) {
+        .pc-submit:hover:not(:disabled) {
           transform: translateY(-2px);
           box-shadow: 0 9px 20px rgba(174,132,40,.27);
         }
 
-        .register-submit:disabled {
+        .pc-submit:disabled {
           opacity: .65;
           cursor: not-allowed;
         }
 
-        .register-spin {
-          animation: register-spin 1s linear infinite;
+        .pc-spin {
+          animation: pc-spin 1s linear infinite;
         }
 
-        @keyframes register-spin {
+        @keyframes pc-spin {
           to { transform: rotate(360deg); }
         }
 
-        .register-login {
-          text-align: center;
-          margin-top: 17px;
-          font-size: 11px;
+        .pc-login {
+          margin-top: 19px;
           color: #858585;
+          font-size: 11px;
+          text-align: center;
         }
 
-        .register-login a {
-          color: #ae8129;
-          font-weight: 800;
-          text-decoration: none;
-        }
-
-        .register-security {
-          margin-top: 16px;
-          padding-top: 13px;
-          border-top: 1px solid #f0eee9;
+        .pc-security {
+          margin-top: 17px;
+          padding-top: 14px;
           display: flex;
-          justify-content: center;
           align-items: center;
+          justify-content: center;
           gap: 6px;
-          font-size: 9px;
           color: #929292;
+          border-top: 1px solid #f0eee9;
+          font-size: 9px;
         }
 
-        .register-security svg {
+        .pc-security svg {
           color: #b58a2e;
         }
 
-        /* RESPONSIVE */
-
-        @media(max-width: 900px) {
-          .register-page {
-            grid-template-columns: 0.8fr 1.2fr;
-          }
-
-          .register-brand {
+        @media (max-width: 900px) {
+          .pc-brand {
             padding: 35px 25px;
           }
 
-          .brand-content h1 {
+          .pc-brand-content h1 {
             font-size: 38px;
           }
 
-          .brand-benefits {
+          .pc-benefits {
             grid-template-columns: 1fr;
           }
         }
 
-        @media(max-width: 650px) {
-          .register-page {
+        @media (max-width: 650px) {
+          .pc-register {
             display: flex;
             flex-direction: column;
           }
 
-          .register-brand {
+          .pc-brand {
             min-height: auto;
-            padding: 24px 22px;
+            padding: 25px 22px;
           }
 
-          .brand-content {
-            margin-top: 35px;
+          .pc-brand-content {
+            margin: 32px 0 15px;
           }
 
-          .brand-content h1 {
+          .pc-brand-content h1 {
             font-size: 35px;
           }
 
-          .brand-content > p {
+          .pc-brand-content > p {
             font-size: 12px;
           }
 
-          .brand-visual {
-            height: 150px;
+          .pc-visual {
+            height: 145px;
             margin-top: 15px;
           }
 
-          .visual-circle {
+          .pc-visual-circle {
             width: 125px;
             height: 125px;
           }
 
-          .visual-shopping {
+          .pc-visual-bag {
             width: 80px;
             height: 80px;
           }
 
-          .floating-one {
-            left: 0;
-          }
-
-          .floating-two {
-            right: 0;
-          }
-
-          .brand-benefits {
+          .pc-benefits {
             display: none;
           }
 
-          .brand-copy {
-            margin-top: 18px;
+          .pc-copy {
+            margin-top: 15px;
           }
 
-          .register-form-panel {
+          .pc-form-panel {
             min-height: auto;
             padding: 35px 20px;
           }
 
-          .register-top h2 {
+          .pc-form-heading h2 {
             font-size: 26px;
           }
         }
       `}</style>
 
-      <main className="register-page">
-
-        {/* LEFT BRANDING */}
-
-        <section className="register-brand">
-
-          <div className="brand-logo">
-            <div className="brand-icon">
+      <main className="pc-register">
+        <section className="pc-brand">
+          <div className="pc-logo">
+            <div className="pc-logo-icon">
               <ShoppingBag size={25} />
             </div>
             <div>
@@ -713,9 +611,8 @@ async function handleRegister(e) {
             </div>
           </div>
 
-          <div className="brand-content">
-
-            <div className="brand-tag">
+          <div className="pc-brand-content">
+            <div className="pc-tag">
               <Sparkles size={14} />
               PREMIUM SHOPPING EXPERIENCE
             </div>
@@ -731,216 +628,151 @@ async function handleRegister(e) {
               and experience smarter shopping with PrimeCart.
             </p>
 
-            <div className="brand-visual">
-              <div className="visual-circle">
-                <div className="visual-shopping">
-                  <ShoppingBag size={65} strokeWidth={1.5} />
+            <div className="pc-visual">
+              <div className="pc-visual-circle">
+                <div className="pc-visual-bag">
+                  <ShoppingBag size={60} strokeWidth={1.5} />
                 </div>
               </div>
 
-              <div className="floating-card floating-one">
+              <div className="pc-floating pc-floating-one">
                 <Star size={17} color="#bd9135" />
                 Premium Quality
               </div>
 
-              <div className="floating-card floating-two">
+              <div className="pc-floating pc-floating-two">
                 <Zap size={17} color="#bd9135" />
                 Exclusive Deals
               </div>
             </div>
-
           </div>
 
           <div>
-            <div className="brand-benefits">
-              <div className="brand-benefit">
+            <div className="pc-benefits">
+              <div className="pc-benefit">
                 <ShieldCheck size={17} />
                 Secure Shopping
               </div>
-              <div className="brand-benefit">
+              <div className="pc-benefit">
                 <Star size={17} />
                 Exclusive Deals
               </div>
-              <div className="brand-benefit">
+              <div className="pc-benefit">
                 <Truck size={17} />
                 Easy Checkout
               </div>
             </div>
 
-            <div className="brand-copy">
+            <div className="pc-copy">
               Premium shopping. Better experiences. © 2026 PrimeCart
             </div>
           </div>
-
         </section>
 
-        {/* RIGHT REGISTRATION */}
-
-        <section className="register-form-panel">
-
-          <div className="register-container">
-
-            <div className="register-top">
-              <div className="register-top-badge">
+        <section className="pc-form-panel">
+          <div className="pc-form-container">
+            <div className="pc-form-heading">
+              <div className="pc-heading-badge">
                 <Sparkles size={13} />
                 JOIN PRIME CART
               </div>
 
               <h2>Create your account</h2>
-
-              <p>
-                Start your smarter shopping journey today.
-              </p>
+              <p>Start your smarter shopping journey today.</p>
             </div>
 
-            <form className="register-form" onSubmit={handleRegister}>
-
-              <div className="register-field">
-                <label>Full Name</label>
-                <div className="register-input">
+            <form className="pc-form" onSubmit={handleRegister}>
+              <div className="pc-field">
+                <label htmlFor="pc-name">Full Name</label>
+                <div className="pc-input">
                   <UserRound size={18} />
                   <input
+                    id="pc-name"
                     type="text"
                     placeholder="Enter your full name"
                     value={name}
-                    onChange={e => setName(e.target.value)}
+                    onChange={(e) => setName(e.target.value)}
                     autoComplete="name"
+                    maxLength={80}
                     required
                   />
                 </div>
               </div>
 
-              <div className="register-field">
-                <label>Email Address</label>
-                <div className="register-input">
+              <div className="pc-field">
+                <label htmlFor="pc-email">Email Address</label>
+                <div className="pc-input">
                   <Mail size={18} />
                   <input
+                    id="pc-email"
                     type="email"
                     placeholder="you@example.com"
                     value={email}
-                    onChange={e => setEmail(e.target.value)}
+                    onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"
                     required
                   />
                 </div>
               </div>
 
-              <div className="register-field">
-
-                <div className="register-role-heading">
-                  <label>Choose Account Type</label>
-                  <span>Select your account</span>
-                </div>
-
-                <div className="register-role-grid">
-
-                  <button
-                    type="button"
-                    className={`register-role-card ${role === "user" ? "selected" : ""}`}
-                    onClick={() => {
-                      setRole("user");
-                      setError("");
-                    }}
-                  >
-                    <div className="register-role-icon">
-                      <ShoppingBag size={20} />
-                    </div>
-                    <strong>Customer</strong>
-                    <small>Explore & shop products</small>
-
-                    {role === "user" && (
-                      <span className="register-role-check">
-                        <CheckCircle2 size={17} />
-                      </span>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`register-role-card ${role === "admin" ? "selected" : ""}`}
-                    onClick={() => {
-                      setRole("admin");
-                      setError("");
-                    }}
-                  >
-                    <div className="register-role-icon">
-                      <ShieldCheck size={20} />
-                    </div>
-                    <strong>Administrator</strong>
-                    <small>Manage your store</small>
-
-                    {role === "admin" && (
-                      <span className="register-role-check">
-                        <CheckCircle2 size={17} />
-                      </span>
-                    )}
-                  </button>
-
-                </div>
-              </div>
-
-
-              <div className="register-field">
-                <label>Password</label>
-
-                <div className="register-input">
+              <div className="pc-field">
+                <label htmlFor="pc-password">Password</label>
+                <div className="pc-input">
                   <Lock size={18} />
-
                   <input
+                    id="pc-password"
                     type={showPassword ? "text" : "password"}
                     placeholder="Minimum 8 characters"
                     value={password}
-                    onChange={e => setPassword(e.target.value)}
+                    onChange={(e) => setPassword(e.target.value)}
                     autoComplete="new-password"
                     minLength={8}
                     required
                   />
-
                   <button
                     type="button"
-                    className="register-eye"
+                    className="pc-eye"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
-
-                <div className="register-hint">
+                <div className="pc-hint">
                   <ShieldCheck size={13} />
                   Use at least 8 characters for better security.
                 </div>
               </div>
 
-              <div className="register-field">
-                <label>Confirm Password</label>
-
-                <div className="register-input">
+              <div className="pc-field">
+                <label htmlFor="pc-confirm-password">Confirm Password</label>
+                <div className="pc-input">
                   <Lock size={18} />
-
                   <input
+                    id="pc-confirm-password"
                     type={showConfirm ? "text" : "password"}
                     placeholder="Re-enter your password"
                     value={confirmPassword}
-                    onChange={e => setConfirmPassword(e.target.value)}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
                     autoComplete="new-password"
                     required
                   />
-
                   <button
                     type="button"
-                    className="register-eye"
+                    className="pc-eye"
                     onClick={() => setShowConfirm(!showConfirm)}
+                    aria-label={showConfirm ? "Hide password" : "Show password"}
                   >
                     {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
               </div>
 
-              <label className="register-terms">
+              <label className="pc-terms">
                 <input
                   type="checkbox"
                   checked={agree}
-                  onChange={e => setAgree(e.target.checked)}
+                  onChange={(e) => setAgree(e.target.checked)}
                 />
                 <span>
                   I agree to the{" "}
@@ -951,20 +783,27 @@ async function handleRegister(e) {
               </label>
 
               {error && (
-                <div className="register-error">
+                <div className="pc-error" role="alert">
                   <ShieldCheck size={17} />
-                  {error}
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {success && (
+                <div className="pc-success" role="status">
+                  <CheckCircle2 size={18} />
+                  <span>{success}</span>
                 </div>
               )}
 
               <button
                 type="submit"
-                className="register-submit"
+                className="pc-submit"
                 disabled={loading}
               >
                 {loading ? (
                   <>
-                    <LoaderCircle className="register-spin" size={18} />
+                    <LoaderCircle className="pc-spin" size={18} />
                     Creating Account...
                   </>
                 ) : (
@@ -974,23 +813,19 @@ async function handleRegister(e) {
                   </>
                 )}
               </button>
-
             </form>
 
-            <div className="register-login">
+            <div className="pc-login">
               Already have an account?
               <Link href="/auth/login"> Sign In</Link>
             </div>
 
-            <div className="register-security">
+            <div className="pc-security">
               <ShieldCheck size={15} />
               Secure registration with Supabase
             </div>
-
           </div>
-
         </section>
-
       </main>
     </>
   );
