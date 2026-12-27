@@ -1,191 +1,405 @@
 
 "use client";
 
-import { useState, Suspense } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import {
-  Lock,
-  Mail,
-  Eye,
-  EyeOff,
-  ArrowRight,
-  LoaderCircle,
-  ShieldCheck,
-  CheckCircle2,
-  Sparkles,
-  ShoppingBag,
-  Truck,
-  Star,
-  Zap,
-  AlertCircle,
-} from "lucide-react";
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
-import { createClient } from "../../../lib/supabase/client";
-
-function LoginForm() {
-  const searchParams = useSearchParams();
+export default function LoginPage() {
   const supabase = createClient();
 
+  const [role, setRole] = useState("customer");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("user");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
-  async function handleLogin(e) {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    setError("");
+    setMessage("");
 
     const cleanEmail = email.trim().toLowerCase();
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
     if (!cleanEmail || !password) {
-      setError("Please enter your email and password.");
-      return;
-    }
-
-    if (!emailRegex.test(cleanEmail)) {
-      setError("Please enter a valid email address.");
+      setMessage("Please enter your email and password.");
       return;
     }
 
     setLoading(true);
 
     try {
-      // STEP 1: SUPABASE AUTHENTICATION
-      const { data, error: loginError } =
-        await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
-        });
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
 
-      if (loginError) {
-        const message = loginError.message.toLowerCase();
+      if (error) throw error;
 
-        if (message.includes("invalid login credentials")) {
-          throw new Error("Incorrect email or password.");
-        }
+      const user = data.user;
 
-        if (message.includes("email not confirmed")) {
-          throw new Error(
-            "Please verify your email before logging in."
-          );
-        }
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("id, full_name, email, role, is_active")
+        .eq("id", user.id)
+        .maybeSingle();
 
-        throw loginError;
-      }
-
-      if (!data.user || !data.session) {
-        throw new Error("Unable to create your login session.");
-      }
-
-      // STEP 2: FETCH PROFILE
-      const { data: profile, error: profileError } =
-        await supabase
-          .from("profiles")
-          .select("id, role, full_name")
-          .eq("id", data.user.id)
-          .maybeSingle();
-
-      if (profileError) {
-        console.error("Profile error:", profileError);
-        await supabase.auth.signOut();
-
-        throw new Error(
-          "Unable to verify your profile. Please try again."
-        );
-      }
+      if (profileError) throw profileError;
 
       if (!profile) {
         await supabase.auth.signOut();
-
-        throw new Error(
-          "Your account profile was not found."
-        );
+        throw new Error("Your profile was not found. Please contact support.");
       }
 
-      // STEP 3: VERIFY ROLE
-      const accountRole = String(profile.role || "")
-        .trim()
-        .toLowerCase();
-
-      const customerRoles = ["user", "customer"];
-
-      if (role === "admin" && accountRole !== "admin") {
+      if (profile.is_active === false) {
         await supabase.auth.signOut();
-
-        throw new Error(
-          "This account does not have administrator access."
-        );
+        throw new Error("Your account is currently inactive.");
       }
 
-      if (role === "user" && !customerRoles.includes(accountRole)) {
+      const actualRole = String(profile.role || "").toLowerCase();
+
+      if (role === "admin" && actualRole !== "admin") {
         await supabase.auth.signOut();
-
-        throw new Error(
-          "This is an administrator account. Please select Admin Login."
-        );
+        throw new Error("This account does not have admin access.");
       }
 
-      // STEP 4: REDIRECT
-      const destination =
-        accountRole === "admin" ? "/admin" : "/dashboard";
+      if (
+        role === "customer" &&
+        !["customer", "user"].includes(actualRole)
+      ) {
+        await supabase.auth.signOut();
+        throw new Error("Please select the correct account type.");
+      }
 
-      // Full navigation ensures the new authenticated
-      // session is available to the destination page.
-      window.location.assign(destination);
-
-    } catch (err) {
-      console.error("Login error:", err);
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Login failed. Please try again."
-      );
-
+      window.location.href =
+        actualRole === "admin" ? "/admin" : "/dashboard";
+    } catch (error) {
+      setMessage(error.message || "Login failed. Please try again.");
+    } finally {
       setLoading(false);
     }
-  }
+  };
 
-  // GOOGLE LOGIN
-  async function handleGoogleLogin() {
-    setError("");
-    setGoogleLoading(true);
+  const handleForgotPassword = async () => {
+    setMessage("");
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail) {
+      setMessage("Please enter your email address first.");
+      return;
+    }
+
+    setLoading(true);
 
     try {
-      const { error: googleError } =
-        await supabase.auth.signInWithOAuth({
-          provider: "google",
-          options: {
-            redirectTo:
-              `${window.location.origin}/auth/callback`,
-          },
-        });
-
-      if (googleError) {
-        throw googleError;
-      }
-
-    } catch (err) {
-      console.error("Google login error:", err);
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Google login failed."
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        cleanEmail,
+        {
+          redirectTo: `${window.location.origin}/reset-password`,
+        }
       );
 
-      setGoogleLoading(false);
+      if (error) throw error;
+
+      setMessage("Password reset link sent. Please check your email.");
+    } catch (error) {
+      setMessage(error.message || "Unable to send reset email.");
+    } finally {
+      setLoading(false);
     }
-  }
+  };
+
+  const handleOAuth = async (provider) => {
+    setMessage("");
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+
+      if (error) throw error;
+    } catch (error) {
+      setMessage(error.message || "Social login is unavailable.");
+    }
+  };
 
   return (
-    <>
+    <main className="auth-page">
+      <div className="auth-background-circle circle-one" />
+      <div className="auth-background-circle circle-two" />
+
+      {/* Header */}
+      <header className="top-header">
+        <a href="/" className="brand">
+          <span className="brand-icon">🛒</span>
+          <span>Prime<span className="gold-text">Cart</span></span>
+        </a>
+
+        <a href="/" className="home-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" width="19" height="19">
+            <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z" />
+          </svg>
+          Back to Home
+        </a>
+      </header>
+
+      {/* Main Container */}
+      <section className="auth-container">
+
+        {/* Left Branding Panel */}
+        <div className="left-panel">
+          <div className="left-content">
+            <div className="tagline">
+              <span>✦</span> Smart Shopping, Better Living
+            </div>
+
+            <h1>
+              Welcome to
+              <br />
+              Prime<span className="gold-text">Cart</span>
+            </h1>
+
+            <p className="description">
+              Your one-stop destination for premium products
+              and amazing deals.
+            </p>
+
+            <div className="features">
+              <div className="feature">
+                <span className="feature-icon">🚚</span>
+                <span>Fast & Free<br />Delivery</span>
+              </div>
+
+              <div className="feature">
+                <span className="feature-icon">🛡️</span>
+                <span>Secure<br />Payments</span>
+              </div>
+
+              <div className="feature">
+                <span className="feature-icon">🎧</span>
+                <span>24/7<br />Support</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Shopping Illustration */}
+          <div className="shopping-scene">
+            <div className="scene-glow" />
+            <div className="gift gift-left">
+              <span>🎁</span>
+            </div>
+
+            <div className="cart-illustration">
+              <div className="cart-items">
+                <span>🛍️</span>
+                <span>🛒</span>
+                <span>🎀</span>
+              </div>
+              <div className="cart-basket">
+                <span className="cart-logo">✦</span>
+              </div>
+              <div className="cart-handle" />
+              <div className="cart-wheel wheel-one" />
+              <div className="cart-wheel wheel-two" />
+            </div>
+
+            <div className="gift gift-right">
+              <span>🎁</span>
+            </div>
+            <div className="scene-floor" />
+          </div>
+
+          <div className="left-footer">
+            Your happiness is our priority.
+          </div>
+        </div>
+
+        {/* Right Login Panel */}
+        <div className="right-panel">
+
+          {/* Tabs */}
+          <div className="auth-tabs">
+            <button className="tab active" type="button">
+              <svg viewBox="0 0 24 24" fill="currentColor"
+                width="26" height="26">
+                <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-8 2.2-8 5v3h16v-3c0-2.8-3.6-5-8-5Z" />
+              </svg>
+              Login
+            </button>
+
+            <a href="/register" className="tab">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" width="24" height="24">
+                <path d="M12 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10" />
+                <path d="m16 3 5 5L10 19l-5 1 1-5Z" />
+              </svg>
+              Register
+            </a>
+          </div>
+
+          <div className="form-heading">
+            <h2>Welcome Back!</h2>
+            <p>Sign in to continue your PrimeCart journey</p>
+          </div>
+
+          {/* Role Selection */}
+          <div className="role-selection">
+            <button
+              type="button"
+              className={`role-card ${role === "customer" ? "selected" : ""}`}
+              onClick={() => setRole("customer")}
+            >
+              <span className="role-icon">👥</span>
+              <span className="role-details">
+                <strong>Customer</strong>
+                <small>Shop & Explore</small>
+              </span>
+              {role === "customer" && <span className="check-icon">✓</span>}
+            </button>
+
+            <button
+              type="button"
+              className={`role-card ${role === "admin" ? "selected" : ""}`}
+              onClick={() => setRole("admin")}
+            >
+              <span className="role-icon admin-icon">🛡️</span>
+              <span className="role-details">
+                <strong>Admin</strong>
+                <small>Manage & Control</small>
+              </span>
+              {role === "admin" && <span className="check-icon">✓</span>}
+            </button>
+          </div>
+
+          {/* Login Form */}
+          <form onSubmit={handleLogin} className="login-form">
+
+            <div className="input-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" width="23" height="23">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="m3 7 9 6 9-6" />
+              </svg>
+
+              <input
+                type="email"
+                placeholder="Email Address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                required
+              />
+            </div>
+
+            <div className="input-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" width="23" height="23">
+                <rect x="4" y="10" width="16" height="11" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                <path d="M12 14v3" />
+              </svg>
+
+              <input
+                type={showPassword ? "text" : "password"}
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+              />
+
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label="Toggle password visibility"
+              >
+                {showPassword ? "◉" : "◉"}
+              </button>
+            </div>
+
+            <div className="form-options">
+              <label className="remember">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                />
+                <span>Remember Me</span>
+              </label>
+
+              <button
+                type="button"
+                className="forgot-link"
+                onClick={handleForgotPassword}
+                disabled={loading}
+              >
+                Forgot Password?
+              </button>
+            </div>
+
+            {message && (
+              <div className="message-box" role="alert">
+                {message}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="login-button"
+              disabled={loading}
+            >
+              {loading ? "Please wait..." : "Login"}
+              <span>→</span>
+            </button>
+          </form>
+
+          {/* Divider */}
+          <div className="divider">
+            <span />
+            <p>or continue with</p>
+            <span />
+          </div>
+
+          {/* Social Login */}
+          <div className="social-buttons">
+            <button
+              type="button"
+              className="social-button"
+              onClick={() => handleOAuth("google")}
+              disabled={loading}
+            >
+              <span className="google-icon">G</span>
+              Continue with Google
+            </button>
+
+            <button
+              type="button"
+              className="social-button"
+              onClick={() => handleOAuth("github")}
+              disabled={loading}
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor"
+                width="22" height="22">
+                <path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.1c-3.14.68-3.8-1.33-3.8-1.33-.5-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.62 1.22 3.26.93.1-.72.39-1.22.71-1.5-2.5-.28-5.13-1.25-5.13-5.55 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.31-2.64 5.27-5.15 5.55.4.35.76 1.03.76 2.08v3.1c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z" />
+              </svg>
+              Continue with GitHub
+            </button>
+          </div>
+
+          <div className="register-text">
+            Don&apos;t have an account?
+            <a href="/register"> Register now</a>
+          </div>
+
+        </div>
+      </section>
+
       <style jsx global>{`
         * {
           box-sizing: border-box;
@@ -193,1065 +407,803 @@ function LoginForm() {
 
         body {
           margin: 0;
-          background: #ffffff;
           font-family: Arial, Helvetica, sans-serif;
         }
 
-        button,
-        input {
-          font-family: inherit;
-        }
-
-        .pc-login {
+        .auth-page {
           min-height: 100vh;
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          background: #ffffff;
-          color: #292929;
-        }
-
-        /* LEFT BANNER */
-
-        .pc-banner {
+          padding: 25px 4.5% 35px;
+          background: #faf7f2;
           position: relative;
-          min-height: 100vh;
-          padding: 42px 55px;
           overflow: hidden;
+          color: #171717;
+        }
+
+        .gold-text {
+          color: #bd850d;
+        }
+
+        .auth-background-circle {
+          position: absolute;
+          border: 2px solid rgba(198, 143, 20, .18);
+          border-radius: 50%;
+          pointer-events: none;
+        }
+
+        .circle-one {
+          width: 350px;
+          height: 350px;
+          top: -230px;
+          left: 35%;
+        }
+
+        .circle-two {
+          width: 300px;
+          height: 300px;
+          bottom: -180px;
+          right: -160px;
+        }
+
+        .top-header {
+          max-width: 1400px;
+          margin: 0 auto 25px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          position: relative;
+          z-index: 2;
+        }
+
+        .brand {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          font-size: 36px;
+          font-weight: 800;
+          text-decoration: none;
+          color: #171717;
+          letter-spacing: -1.5px;
+        }
+
+        .brand-icon {
+          font-size: 38px;
+        }
+
+        .home-link {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          text-decoration: none;
+          color: #171717;
+          font-size: 15px;
+          font-weight: 500;
+        }
+
+        .auth-container {
+          position: relative;
+          z-index: 1;
+          max-width: 1400px;
+          min-height: 690px;
+          margin: auto;
+          display: grid;
+          grid-template-columns: 1fr 1.08fr;
+          background: #fff;
+          border: 1px solid #f0e9dc;
+          border-radius: 28px;
+          overflow: hidden;
+          box-shadow: 0 15px 45px rgba(104, 77, 28, .10);
+        }
+
+        .left-panel {
+          position: relative;
+          min-height: 690px;
+          padding: 55px 55px 30px;
+          overflow: hidden;
+          background:
+            radial-gradient(ellipse at 70% 75%, #f3d9a4 0%, transparent 48%),
+            linear-gradient(145deg, #fffaf1, #f7ead5 65%, #f3d7a6);
           display: flex;
           flex-direction: column;
           justify-content: space-between;
-          background:
-            radial-gradient(
-              circle at 75% 25%,
-              #fffefa,
-              transparent 40%
-            ),
-            linear-gradient(
-              145deg,
-              #fffaf0,
-              #f7ebca 55%,
-              #ebd59f
-            );
         }
 
-        .pc-logo {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        }
-
-        .pc-logo-icon {
-          width: 48px;
-          height: 48px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: 14px;
-          background: linear-gradient(
-            135deg,
-            #a97820,
-            #e6c477
-          );
-          color: white;
-          box-shadow: 0 8px 22px #b58a2e30;
-        }
-
-        .pc-logo h2 {
-          margin: 0;
-          font-size: 25px;
-          font-weight: 900;
-          color: #29251d;
-        }
-
-        .pc-logo span {
-          display: block;
-          margin-top: 4px;
-          font-size: 9px;
-          font-weight: 800;
-          letter-spacing: 2px;
-          color: #a27a2a;
-        }
-
-        .pc-banner-content {
+        .left-content {
           position: relative;
           z-index: 2;
-          margin: 45px 0;
         }
 
-        .pc-tag {
+        .tagline {
           display: inline-flex;
           align-items: center;
           gap: 8px;
-          padding: 10px 15px;
-          border: 1px solid #e7d5a9;
+          background: #fff0c9;
           border-radius: 30px;
-          background: #ffffffaa;
-          color: #a17a27;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 1.4px;
-        }
-
-        .pc-banner-content h1 {
-          max-width: 500px;
-          margin: 25px 0 18px;
-          font-size: clamp(38px, 4.3vw, 59px);
-          line-height: 1.12;
-          letter-spacing: -2px;
-          color: #28241c;
-        }
-
-        .pc-banner-content h1 span {
-          color: #b4872e;
-        }
-
-        .pc-banner-content p {
-          max-width: 400px;
-          color: #786e59;
+          padding: 12px 20px;
           font-size: 14px;
-          line-height: 1.9;
+          font-weight: 600;
         }
 
-        .pc-visual {
-          height: 235px;
-          margin-top: 25px;
+        .tagline span {
+          color: #c38c12;
+          font-size: 20px;
+        }
+
+        .left-panel h1 {
+          font-size: clamp(43px, 4.5vw, 67px);
+          line-height: 1.03;
+          letter-spacing: -2.5px;
+          margin: 25px 0 18px;
+          font-weight: 800;
+        }
+
+        .description {
+          max-width: 460px;
+          font-size: 19px;
+          line-height: 1.6;
+          color: #444;
+          margin: 0;
+        }
+
+        .features {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 25px;
+          margin-top: 38px;
+        }
+
+        .feature {
           display: flex;
           align-items: center;
-          justify-content: center;
+          gap: 10px;
+          font-size: 14px;
+          line-height: 1.4;
+          font-weight: 500;
+        }
+
+        .feature-icon {
+          font-size: 29px;
+        }
+
+        .shopping-scene {
+          height: 275px;
           position: relative;
-        }
-
-        .pc-circle {
-          width: 205px;
-          height: 205px;
-          border-radius: 50%;
           display: flex;
-          align-items: center;
           justify-content: center;
-          background: #ffffff85;
-          border: 1px solid #d6bd8250;
-          box-shadow: 0 15px 45px #9b762014;
+          align-items: center;
         }
 
-        .pc-shopping-icon {
-          width: 125px;
-          height: 125px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: 32px;
-          background: linear-gradient(
-            135deg,
-            #b58a2e,
-            #e5c578
-          );
-          color: white;
-          transform: rotate(-8deg);
-          box-shadow: 0 18px 40px #a77c3035;
-        }
-
-        .pc-float {
+        .scene-glow {
           position: absolute;
-          display: flex;
-          align-items: center;
-          gap: 9px;
-          padding: 13px 16px;
-          border: 1px solid #eee2c8;
-          border-radius: 12px;
-          background: white;
-          box-shadow: 0 10px 25px #0000000d;
-          color: #57492c;
-          font-size: 11px;
-          font-weight: 700;
+          width: 320px;
+          height: 180px;
+          bottom: 15px;
+          border-radius: 50%;
+          background: rgba(255,255,255,.65);
+          filter: blur(20px);
         }
 
-        .pc-float-one {
+        .cart-illustration {
+          position: relative;
+          width: 260px;
+          height: 160px;
+          z-index: 2;
+          transform: rotate(-3deg);
+        }
+
+        .cart-basket {
+          position: absolute;
+          left: 35px;
+          top: 45px;
+          width: 205px;
+          height: 88px;
+          border: 6px solid #bc8110;
+          border-top: 9px solid #d29a24;
+          border-radius: 8px 8px 48px 35px;
+          transform: skew(-10deg);
+          background: repeating-linear-gradient(
+            90deg,
+            transparent 0 19px,
+            rgba(183,121,7,.35) 20px 22px
+          );
+        }
+
+        .cart-basket:after {
+          content: "";
+          position: absolute;
+          inset: 12px 0;
+          border-top: 3px solid rgba(183,121,7,.5);
+          border-bottom: 3px solid rgba(183,121,7,.5);
+        }
+
+        .cart-handle {
+          position: absolute;
+          width: 55px;
+          height: 8px;
+          left: -8px;
+          top: 31px;
+          background: #b77d0b;
+          transform: rotate(48deg);
+          border-radius: 10px;
+        }
+
+        .cart-items {
+          position: absolute;
+          top: -25px;
+          left: 65px;
+          z-index: 3;
+          display: flex;
+          gap: 4px;
+          font-size: 42px;
+        }
+
+        .cart-logo {
+          position: absolute;
+          right: 22px;
           top: 20px;
+          color: #bd850d;
+          font-size: 27px;
+        }
+
+        .cart-wheel {
+          position: absolute;
+          bottom: 5px;
+          width: 23px;
+          height: 23px;
+          border: 5px solid #a76e08;
+          border-radius: 50%;
+          background: #fff4dc;
+        }
+
+        .wheel-one {
+          left: 66px;
+        }
+
+        .wheel-two {
+          right: 8px;
+        }
+
+        .gift {
+          position: absolute;
+          bottom: 23px;
+          z-index: 3;
+          font-size: 65px;
+        }
+
+        .gift-left {
           left: 0;
         }
 
-        .pc-float-two {
+        .gift-right {
           right: 0;
-          bottom: 15px;
         }
 
-        .pc-benefits {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 12px;
-        }
-
-        .pc-benefit {
-          display: flex;
-          align-items: center;
-          gap: 7px;
-          color: #756440;
-          font-size: 10px;
-          font-weight: 700;
-        }
-
-        .pc-benefit svg {
-          flex-shrink: 0;
-          color: #ad832d;
-        }
-
-        .pc-copyright {
-          margin-top: 25px;
-          color: #988866;
-          font-size: 10px;
-        }
-
-        /* RIGHT LOGIN PANEL */
-
-        .pc-form-panel {
-          min-height: 100vh;
-          padding: 35px 25px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: white;
-        }
-
-        .pc-container {
+        .scene-floor {
+          position: absolute;
+          height: 4px;
           width: 100%;
-          max-width: 445px;
-          padding: 35px;
-          border: 1px solid #f0e6d0;
-          border-radius: 20px;
-          background: #ffffff;
-          box-shadow: 0 15px 45px #a77e2712;
+          bottom: 17px;
+          background: rgba(173, 120, 19, .3);
+          border-radius: 50%;
         }
 
-        .pc-header {
-          margin-bottom: 26px;
+        .left-footer {
+          position: relative;
+          z-index: 2;
+          color: #8a641d;
+          font-size: 13px;
           text-align: center;
         }
 
-        .pc-header-badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 7px;
-          margin-bottom: 15px;
-          padding: 8px 14px;
-          border: 1px solid #efdfba;
-          border-radius: 30px;
-          background: #fff9eb;
-          color: #a47b29;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 1.2px;
+        .right-panel {
+          padding: 25px clamp(28px, 4vw, 65px) 35px;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          min-width: 0;
+          background: #fff;
         }
 
-        .pc-header h2 {
-          margin: 0 0 9px;
-          color: #292929;
-          font-size: 31px;
-          font-weight: 850;
+        .auth-tabs {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          border-bottom: 1px solid #e6e3df;
+          margin-bottom: 40px;
+        }
+
+        .tab {
+          min-height: 62px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 14px;
+          color: #171923;
+          text-decoration: none;
+          font-size: 20px;
+          border: none;
+          border-bottom: 3px solid transparent;
+          background: transparent;
+          cursor: pointer;
+          font-family: inherit;
+        }
+
+        .tab.active {
+          color: #b9820c;
+          border-bottom-color: #bd850d;
+          font-weight: 700;
+        }
+
+        .form-heading h2 {
+          font-size: 36px;
+          margin: 0 0 10px;
           letter-spacing: -1px;
         }
 
-        .pc-header p {
+        .form-heading p {
           margin: 0;
-          color: #929292;
-          font-size: 12px;
+          color: #62616a;
+          font-size: 17px;
+          line-height: 1.5;
         }
 
-        /* ROLE SELECTOR */
-
-        .pc-role-title {
-          margin-bottom: 10px;
-          color: #414141;
-          font-size: 11px;
-          font-weight: 800;
-        }
-
-        .pc-role-grid {
+        .role-selection {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 11px;
-          margin-bottom: 22px;
+          gap: 16px;
+          margin: 30px 0;
         }
 
-        .pc-role-card {
-          min-height: 105px;
-          position: relative;
-          padding: 13px;
+        .role-card {
+          min-width: 0;
+          min-height: 78px;
           display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 6px;
-          border: 1px solid #e9e5dd;
-          border-radius: 11px;
-          background: white;
-          text-align: left;
+          align-items: center;
+          gap: 12px;
+          padding: 12px 14px;
+          border: 1.5px solid #e4e2e0;
+          background: #fff;
+          border-radius: 14px;
           cursor: pointer;
-          transition: .2s;
+          text-align: left;
+          font-family: inherit;
+          transition: .2s ease;
         }
 
-        .pc-role-card:hover {
-          border-color: #c4a04f;
-          transform: translateY(-2px);
+        .role-card.selected {
+          border-color: #c18a13;
+          background: #fff8e8;
         }
 
-        .pc-role-card.active {
-          border: 1.5px solid #bd9138;
-          background: #fffbf1;
-          box-shadow: 0 4px 13px #bd913817;
+        .role-icon {
+          font-size: 28px;
+          flex-shrink: 0;
         }
 
-        .pc-role-icon {
-          width: 32px;
-          height: 32px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: 8px;
-          background: #fff2d4;
-          color: #aa802b;
-        }
-
-        .pc-role-card strong {
-          color: #333;
-          font-size: 11px;
-        }
-
-        .pc-role-card small {
-          color: #929292;
-          font-size: 9px;
-        }
-
-        .pc-role-check {
-          position: absolute;
-          top: 10px;
-          right: 10px;
-          color: #b58a2e;
-        }
-
-        /* INPUTS */
-
-        .pc-form {
+        .role-details {
           display: flex;
           flex-direction: column;
-          gap: 15px;
+          gap: 4px;
+          min-width: 0;
         }
 
-        .pc-field {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
+        .role-details strong {
+          font-size: 15px;
+          color: #20202a;
         }
 
-        .pc-field label,
-        .pc-label-row label {
-          color: #414141;
-          font-size: 11px;
-          font-weight: 800;
+        .role-details small {
+          font-size: 12px;
+          color: #777;
+          white-space: nowrap;
         }
 
-        .pc-label-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-
-        .pc-label-row a {
-          color: #ad8128;
-          font-size: 10px;
+        .check-icon {
+          margin-left: auto;
+          width: 26px;
+          height: 26px;
+          display: grid;
+          place-items: center;
+          background: #bd850d;
+          color: #fff;
+          border-radius: 50%;
           font-weight: 700;
-          text-decoration: none;
+          flex-shrink: 0;
         }
 
-        .pc-label-row a:hover {
-          text-decoration: underline;
+        .login-form {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
         }
 
-        .pc-input {
-          height: 49px;
-          padding: 0 13px;
+        .input-box {
+          min-height: 60px;
+          border: 1.5px solid #dedede;
+          border-radius: 13px;
           display: flex;
           align-items: center;
-          gap: 11px;
-          border: 1px solid #e8e5df;
-          border-radius: 9px;
-          background: white;
-          color: #b58a2e;
+          gap: 15px;
+          padding: 0 20px;
+          color: #424250;
           transition: .2s;
         }
 
-        .pc-input:focus-within {
-          border-color: #c5a04b;
-          box-shadow: 0 0 0 3px #c5a04b1b;
+        .input-box:focus-within {
+          border-color: #c18a13;
+          box-shadow: 0 0 0 3px rgba(193,138,19,.09);
         }
 
-        .pc-input input {
+        .input-box input {
           width: 100%;
           min-width: 0;
-          height: 100%;
-          border: 0;
+          border: none;
           outline: none;
+          font-size: 16px;
           background: transparent;
-          color: #292929;
-          font-size: 12px;
+          color: #20202a;
+          font-family: inherit;
         }
 
-        .pc-input input::placeholder {
-          color: #aaa;
+        .input-box input::placeholder {
+          color: #85838a;
         }
 
-        .pc-eye {
-          padding: 4px;
+        .password-toggle {
+          border: none;
+          background: transparent;
+          color: #555;
+          cursor: pointer;
+          font-size: 20px;
+        }
+
+        .form-options {
           display: flex;
-          border: 0;
-          background: transparent;
-          color: #999;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin: 5px 0 12px;
+        }
+
+        .remember {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          font-size: 14px;
           cursor: pointer;
         }
 
-        /* BUTTON */
+        .remember input {
+          width: 18px;
+          height: 18px;
+          accent-color: #bd850d;
+          cursor: pointer;
+        }
 
-        .pc-submit {
+        .forgot-link {
+          border: none;
+          background: transparent;
+          color: #ad790b;
+          font-size: 14px;
+          font-weight: 700;
+          cursor: pointer;
+          font-family: inherit;
+        }
+
+        .message-box {
+          padding: 12px 14px;
+          background: #fff5e6;
+          border: 1px solid #f0d8a8;
+          color: #815b13;
+          border-radius: 9px;
+          font-size: 13px;
+          line-height: 1.5;
+          overflow-wrap: anywhere;
+        }
+
+        .login-button {
+          height: 59px;
           width: 100%;
-          height: 49px;
-          margin-top: 4px;
+          border: none;
+          border-radius: 13px;
+          background: linear-gradient(100deg, #e9b93e, #bc810d);
+          color: white;
+          font-size: 18px;
+          font-weight: 700;
+          cursor: pointer;
           display: flex;
           align-items: center;
           justify-content: center;
-          gap: 10px;
-          border: none;
-          border-radius: 9px;
-          background: linear-gradient(
-            110deg,
-            #a97924,
-            #d7b65f,
-            #b58a2e
-          );
-          box-shadow: 0 7px 17px #ae842e2b;
-          color: white;
-          font-size: 12px;
-          font-weight: 800;
-          cursor: pointer;
+          gap: 18px;
           transition: .2s;
+          font-family: inherit;
         }
 
-        .pc-submit:hover:not(:disabled) {
-          transform: translateY(-2px);
-          box-shadow: 0 10px 22px #ae842e40;
+        .login-button:hover {
+          filter: brightness(.96);
+          transform: translateY(-1px);
+          box-shadow: 0 6px 15px rgba(180,120,8,.2);
         }
 
-        .pc-submit:disabled,
-        .pc-google:disabled {
+        .login-button:disabled,
+        .social-button:disabled {
           opacity: .65;
           cursor: not-allowed;
         }
 
-        .pc-spin {
-          animation: pc-spin 1s linear infinite;
+        .login-button span {
+          font-size: 25px;
         }
 
-        @keyframes pc-spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
-
-        /* ERROR AND SUCCESS */
-
-        .pc-error {
-          padding: 11px;
-          display: flex;
-          align-items: flex-start;
-          gap: 8px;
-          border: 1px solid #f1cccc;
-          border-radius: 8px;
-          background: #fff4f4;
-          color: #bd3636;
-          font-size: 11px;
-          line-height: 1.5;
-        }
-
-        .pc-success {
-          padding: 11px;
+        .divider {
           display: flex;
           align-items: center;
-          gap: 8px;
-          border: 1px solid #cce8d1;
-          border-radius: 8px;
-          background: #f1faf3;
-          color: #287a40;
-          font-size: 11px;
-          line-height: 1.5;
-          margin-bottom: 15px;
+          gap: 14px;
+          margin: 24px 0;
         }
 
-        /* GOOGLE */
-
-        .pc-divider {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          margin: 22px 0;
-          color: #999;
-          font-size: 9px;
-          font-weight: 800;
-          letter-spacing: 1px;
-        }
-
-        .pc-divider::before,
-        .pc-divider::after {
-          content: "";
-          flex: 1;
+        .divider span {
           height: 1px;
-          background: #ece9e3;
+          background: #dedede;
+          flex: 1;
         }
 
-        .pc-google {
-          width: 100%;
-          height: 47px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 11px;
-          border: 1px solid #e8e5df;
-          border-radius: 9px;
-          background: white;
-          color: #333;
-          font-size: 12px;
-          font-weight: 700;
-          cursor: pointer;
-          transition: .2s;
+        .divider p {
+          font-size: 14px;
+          white-space: nowrap;
+          color: #45434c;
+          margin: 0;
         }
 
-        .pc-google:hover:not(:disabled) {
-          border-color: #c9a34c;
-          background: #fffdf8;
+        .social-buttons {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 15px;
         }
 
-        .pc-google-icon {
-          font-size: 19px;
-          font-weight: 900;
-          color: #4285f4;
-        }
-
-        /* FOOTER */
-
-        .pc-switch {
-          margin-top: 23px;
-          color: #858585;
-          font-size: 11px;
-          text-align: center;
-        }
-
-        .pc-switch a {
-          margin-left: 4px;
-          color: #ae8129;
-          font-weight: 800;
-          text-decoration: none;
-        }
-
-        .pc-security {
-          margin-top: 18px;
-          padding-top: 14px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 7px;
-          border-top: 1px solid #f0eee9;
-          color: #929292;
-          font-size: 9px;
-        }
-
-        .pc-security svg {
-          color: #b58a2e;
-        }
-
-        .pc-loading-page {
-          min-height: 100vh;
+        .social-button {
+          min-height: 56px;
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 10px;
-          background: white;
-          color: #ad8128;
+          padding: 10px;
+          border: 1.5px solid #dedede;
+          border-radius: 12px;
+          background: #fff;
+          color: #222;
           font-size: 13px;
+          cursor: pointer;
+          font-family: inherit;
+          white-space: nowrap;
         }
 
-        /* TABLET */
-
-        @media (max-width: 1050px) {
-          .pc-banner {
-            padding: 35px 28px;
-          }
-
-          .pc-container {
-            padding: 25px 20px;
-          }
-
-          .pc-benefits {
-            grid-template-columns: 1fr;
-          }
-
-          .pc-banner-content h1 {
-            font-size: 39px;
-          }
+        .social-button:hover {
+          background: #fffaf0;
+          border-color: #c18a13;
         }
 
-        /* MOBILE */
+        .google-icon {
+          font-size: 22px;
+          font-weight: 800;
+          background: conic-gradient(
+            from -45deg,
+            #4285f4 0deg 90deg,
+            #34a853 90deg 180deg,
+            #fbbc05 180deg 270deg,
+            #ea4335 270deg 360deg
+          );
+          background-clip: text;
+          -webkit-background-clip: text;
+          color: transparent;
+        }
 
-        @media (max-width: 700px) {
-          .pc-login {
-            display: flex;
-            flex-direction: column;
+        .register-text {
+          text-align: center;
+          margin-top: 28px;
+          color: #4c4a52;
+          font-size: 14px;
+        }
+
+        .register-text a {
+          color: #ad790b;
+          font-weight: 700;
+          text-decoration: none;
+          margin-left: 5px;
+        }
+
+        .register-text a:hover,
+        .home-link:hover {
+          color: #bd850d;
+        }
+
+        @media (max-width: 1000px) {
+          .auth-container {
+            grid-template-columns: .85fr 1.15fr;
           }
 
-          .pc-form-panel {
-            min-height: auto;
-            padding: 28px 16px;
-            order: 1;
+          .left-panel {
+            padding: 40px 28px 25px;
           }
 
-          .pc-container {
-            max-width: 470px;
-            padding: 25px 19px;
-            border-radius: 16px;
+          .right-panel {
+            padding: 30px 28px;
           }
 
-          .pc-header h2 {
-            font-size: 27px;
+          .features {
+            gap: 14px;
           }
 
-          .pc-banner {
-            min-height: auto;
-            padding: 28px 22px;
-            order: 2;
-          }
-
-          .pc-banner-content {
-            margin: 30px 0;
-          }
-
-          .pc-banner-content h1 {
-            font-size: 36px;
-          }
-
-          .pc-banner-content p {
+          .feature {
             font-size: 12px;
           }
 
-          .pc-visual {
-            height: 155px;
-            margin-top: 15px;
+          .social-buttons {
+            grid-template-columns: 1fr;
+          }
+        }
+
+        @media (max-width: 700px) {
+          .auth-page {
+            padding: 18px 14px 25px;
           }
 
-          .pc-circle {
-            width: 130px;
-            height: 130px;
+          .top-header {
+            margin-bottom: 18px;
           }
 
-          .pc-shopping-icon {
-            width: 82px;
-            height: 82px;
+          .brand {
+            font-size: 27px;
           }
 
-          .pc-benefits {
+          .brand-icon {
+            font-size: 30px;
+          }
+
+          .home-link {
+            font-size: 13px;
+          }
+
+          .auth-container {
+            display: flex;
+            flex-direction: column;
+            border-radius: 20px;
+          }
+
+          .left-panel {
+            min-height: auto;
+            padding: 30px 24px 18px;
+          }
+
+          .left-panel h1 {
+            font-size: 43px;
+          }
+
+          .description {
+            font-size: 15px;
+          }
+
+          .features {
+            margin-top: 23px;
+            justify-content: space-between;
+            gap: 8px;
+          }
+
+          .feature {
+            font-size: 11px;
+            gap: 5px;
+          }
+
+          .feature-icon {
+            font-size: 22px;
+          }
+
+          .shopping-scene {
+            height: 185px;
+            max-width: 360px;
+            width: 100%;
+            margin: 10px auto 0;
+            transform: scale(.85);
+          }
+
+          .left-footer {
             display: none;
           }
 
-          .pc-copyright {
-            margin-top: 10px;
+          .right-panel {
+            padding: 25px 20px 30px;
+          }
+
+          .auth-tabs {
+            margin-bottom: 28px;
+          }
+
+          .tab {
+            font-size: 17px;
+          }
+
+          .form-heading h2 {
+            font-size: 29px;
+          }
+
+          .form-heading p {
+            font-size: 14px;
+          }
+
+          .role-selection {
+            gap: 9px;
+            margin: 23px 0;
+          }
+
+          .role-card {
+            padding: 10px 8px;
+            gap: 7px;
+            min-height: 72px;
+          }
+
+          .role-icon {
+            font-size: 22px;
+          }
+
+          .role-details strong {
+            font-size: 13px;
+          }
+
+          .role-details small {
+            font-size: 10px;
+          }
+
+          .check-icon {
+            width: 21px;
+            height: 21px;
+            font-size: 12px;
+          }
+
+          .input-box {
+            min-height: 55px;
+            padding: 0 14px;
+          }
+
+          .input-box input {
+            font-size: 14px;
+          }
+
+          .social-buttons {
+            grid-template-columns: 1fr;
+          }
+
+          .social-button {
+            font-size: 13px;
           }
         }
 
-        @media (max-width: 380px) {
-          .pc-role-card {
-            padding: 10px;
+        @media (max-width: 360px) {
+          .brand {
+            font-size: 23px;
           }
 
-          .pc-container {
-            padding: 22px 15px;
+          .home-link {
+            font-size: 11px;
           }
 
-          .pc-float {
-            padding: 9px;
+          .role-card {
+            gap: 5px;
+            padding: 8px 5px;
+          }
+
+          .role-icon {
+            font-size: 19px;
+          }
+
+          .role-details small {
             font-size: 9px;
+          }
+
+          .check-icon {
+            width: 18px;
+            height: 18px;
           }
         }
       `}</style>
-
-      <main className="pc-login">
-
-        {/* LEFT BRANDING SECTION */}
-
-        <section className="pc-banner">
-
-          <div className="pc-logo">
-            <div className="pc-logo-icon">
-              <ShoppingBag size={26} />
-            </div>
-
-            <div>
-              <h2>PrimeCart</h2>
-              <span>SMART SHOPPING EXPERIENCE</span>
-            </div>
-          </div>
-
-          <div className="pc-banner-content">
-
-            <div className="pc-tag">
-              <Sparkles size={14} />
-              PREMIUM ONLINE SHOPPING
-            </div>
-
-            <h1>
-              Shopping made
-              <br />
-              <span>Simple & Special.</span>
-            </h1>
-
-            <p>
-              Discover amazing products, exclusive deals
-              and a smarter way to shop. Everything you
-              need, all in one place.
-            </p>
-
-            <div className="pc-visual">
-
-              <div className="pc-circle">
-                <div className="pc-shopping-icon">
-                  <ShoppingBag size={65} />
-                </div>
-              </div>
-
-              <div className="pc-float pc-float-one">
-                <Star size={17} color="#d2a63f" />
-                Premium Products
-              </div>
-
-              <div className="pc-float pc-float-two">
-                <Zap size={17} color="#c49a3b" />
-                Exclusive Deals
-              </div>
-
-            </div>
-
-          </div>
-
-          <div>
-            <div className="pc-benefits">
-
-              <div className="pc-benefit">
-                <ShieldCheck size={17} />
-                Secure Shopping
-              </div>
-
-              <div className="pc-benefit">
-                <Truck size={17} />
-                Fast Delivery
-              </div>
-
-              <div className="pc-benefit">
-                <Star size={17} />
-                Premium Quality
-              </div>
-
-            </div>
-
-            <div className="pc-copyright">
-              © {new Date().getFullYear()} PrimeCart.
-              All rights reserved.
-            </div>
-          </div>
-
-        </section>
-
-        {/* RIGHT LOGIN SECTION */}
-
-        <section className="pc-form-panel">
-
-          <div className="pc-container">
-
-            <div className="pc-header">
-
-              <div className="pc-header-badge">
-                <Sparkles size={13} />
-                WELCOME TO PRIMECART
-              </div>
-
-              <h2>Welcome back!</h2>
-
-              <p>
-                Sign in to access your PrimeCart account.
-              </p>
-
-            </div>
-
-            {/* REGISTRATION SUCCESS */}
-
-            {searchParams.get("registered") === "1" && (
-              <div className="pc-success">
-                <CheckCircle2 size={18} />
-                Registration successful. Please sign in.
-              </div>
-            )}
-
-            {searchParams.get("verified") === "1" && (
-              <div className="pc-success">
-                <CheckCircle2 size={18} />
-                Email verified successfully. Please sign in.
-              </div>
-            )}
-
-            {searchParams.get("error") && (
-              <div className="pc-error">
-                <AlertCircle size={17} />
-                Authentication failed. Please try again.
-              </div>
-            )}
-
-            {/* ROLE SELECTION */}
-
-            <div className="pc-role-title">
-              Login as
-            </div>
-
-            <div className="pc-role-grid">
-
-              <button
-                type="button"
-                className={`pc-role-card ${
-                  role === "user" ? "active" : ""
-                }`}
-                onClick={() => {
-                  setRole("user");
-                  setError("");
-                }}
-              >
-
-                <div className="pc-role-icon">
-                  <ShoppingBag size={20} />
-                </div>
-
-                <strong>Customer</strong>
-                <small>Shop with PrimeCart</small>
-
-                {role === "user" && (
-                  <span className="pc-role-check">
-                    <CheckCircle2 size={17} />
-                  </span>
-                )}
-
-              </button>
-
-              <button
-                type="button"
-                className={`pc-role-card ${
-                  role === "admin" ? "active" : ""
-                }`}
-                onClick={() => {
-                  setRole("admin");
-                  setError("");
-                }}
-              >
-
-                <div className="pc-role-icon">
-                  <ShieldCheck size={20} />
-                </div>
-
-                <strong>Administrator</strong>
-                <small>Manage your store</small>
-
-                {role === "admin" && (
-                  <span className="pc-role-check">
-                    <CheckCircle2 size={17} />
-                  </span>
-                )}
-
-              </button>
-
-            </div>
-
-            {/* LOGIN FORM */}
-
-            <form
-              className="pc-form"
-              onSubmit={handleLogin}
-            >
-
-              <div className="pc-field">
-
-                <label htmlFor="pc-email">
-                  Email Address
-                </label>
-
-                <div className="pc-input">
-
-                  <Mail size={18} />
-
-                  <input
-                    id="pc-email"
-                    type="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setError("");
-                    }}
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    required
-                  />
-
-                </div>
-
-              </div>
-
-              <div className="pc-field">
-
-                <div className="pc-label-row">
-
-                  <label htmlFor="pc-password">
-                    Password
-                  </label>
-
-                  <Link href="/auth/forgot-password">
-                    Forgot password?
-                  </Link>
-
-                </div>
-
-                <div className="pc-input">
-
-                  <Lock size={18} />
-
-                  <input
-                    id="pc-password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setError("");
-                    }}
-                    autoComplete="current-password"
-                    required
-                  />
-
-                  <button
-                    type="button"
-                    className="pc-eye"
-                    onClick={() =>
-                      setShowPassword(!showPassword)
-                    }
-                    aria-label="Toggle password visibility"
-                  >
-                    {showPassword ? (
-                      <EyeOff size={18} />
-                    ) : (
-                      <Eye size={18} />
-                    )}
-                  </button>
-
-                </div>
-
-              </div>
-
-              {/* ERROR MESSAGE */}
-
-              {error && (
-                <div className="pc-error" role="alert">
-                  <AlertCircle size={17} />
-                  {error}
-                </div>
-              )}
-
-              {/* SUBMIT */}
-
-              <button
-                type="submit"
-                className="pc-submit"
-                disabled={loading || googleLoading}
-              >
-
-                {loading ? (
-                  <>
-                    <LoaderCircle
-                      className="pc-spin"
-                      size={18}
-                    />
-                    Signing in...
-                  </>
-                ) : (
-                  <>
-                    Sign In
-                    <ArrowRight size={18} />
-                  </>
-                )}
-
-              </button>
-
-            </form>
-
-            {/* GOOGLE LOGIN */}
-
-            <div className="pc-divider">
-              OR CONTINUE WITH
-            </div>
-
-            <button
-              type="button"
-              className="pc-google"
-              onClick={handleGoogleLogin}
-              disabled={loading || googleLoading}
-            >
-
-              {googleLoading ? (
-                <LoaderCircle
-                  className="pc-spin"
-                  size={19}
-                />
-              ) : (
-                <span className="pc-google-icon">G</span>
-              )}
-
-              Continue with Google
-
-            </button>
-
-            {/* REGISTER */}
-
-            <div className="pc-switch">
-              Don't have an account?
-
-              <Link href="/auth/register">
-                Create Account
-              </Link>
-            </div>
-
-            <div className="pc-security">
-              <ShieldCheck size={15} />
-              Secure authentication powered by Supabase
-            </div>
-
-          </div>
-
-        </section>
-
-      </main>
-    </>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="pc-loading-page">
-          <LoaderCircle className="pc-spin" size={20} />
-          Loading PrimeCart...
-        </div>
-      }
-    >
-      <LoginForm />
-    </Suspense>
+    </main>
   );
 }
