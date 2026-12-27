@@ -3,7 +3,7 @@
 
 import { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   Lock,
   Mail,
@@ -18,12 +18,12 @@ import {
   Truck,
   Star,
   Zap,
+  AlertCircle,
 } from "lucide-react";
 
 import { createClient } from "../../../lib/supabase/client";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
 
@@ -31,18 +31,16 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("user");
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
-
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // EMAIL AND PASSWORD LOGIN
   async function handleLogin(e) {
     e.preventDefault();
     setError("");
 
     const cleanEmail = email.trim().toLowerCase();
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
     if (!cleanEmail || !password) {
@@ -58,6 +56,7 @@ function LoginForm() {
     setLoading(true);
 
     try {
+      // STEP 1: SUPABASE AUTHENTICATION
       const { data, error: loginError } =
         await supabase.auth.signInWithPassword({
           email: cleanEmail,
@@ -77,60 +76,78 @@ function LoginForm() {
           );
         }
 
-        throw new Error(loginError.message);
+        throw loginError;
       }
 
-      if (!data.user) {
-        throw new Error("Unable to verify your account.");
+      if (!data.user || !data.session) {
+        throw new Error("Unable to create your login session.");
       }
 
-      // FETCH USER PROFILE
+      // STEP 2: FETCH PROFILE
       const { data: profile, error: profileError } =
         await supabase
           .from("profiles")
           .select("id, role, full_name")
           .eq("id", data.user.id)
-          .single();
+          .maybeSingle();
 
-      if (profileError || !profile) {
+      if (profileError) {
+        console.error("Profile error:", profileError);
         await supabase.auth.signOut();
+
         throw new Error(
-          "Your account profile was not found. Please contact support."
+          "Unable to verify your profile. Please try again."
         );
       }
 
-      const finalRole = profile.role;
-
-      // ADMIN ROLE VALIDATION
-      if (role === "admin" && finalRole !== "admin") {
+      if (!profile) {
         await supabase.auth.signOut();
+
+        throw new Error(
+          "Your account profile was not found."
+        );
+      }
+
+      // STEP 3: VERIFY ROLE
+      const accountRole = String(profile.role || "")
+        .trim()
+        .toLowerCase();
+
+      const customerRoles = ["user", "customer"];
+
+      if (role === "admin" && accountRole !== "admin") {
+        await supabase.auth.signOut();
+
         throw new Error(
           "This account does not have administrator access."
         );
       }
 
-      // CUSTOMER ROLE VALIDATION
-      if (role === "user" && finalRole !== "user") {
+      if (role === "user" && !customerRoles.includes(accountRole)) {
         await supabase.auth.signOut();
+
         throw new Error(
           "This is an administrator account. Please select Admin Login."
         );
       }
 
-      // REDIRECT
-      router.replace(
-        finalRole === "admin" ? "/admin" : "/dashboard"
-      );
+      // STEP 4: REDIRECT
+      const destination =
+        accountRole === "admin" ? "/admin" : "/dashboard";
 
-      router.refresh();
+      // Full navigation ensures the new authenticated
+      // session is available to the destination page.
+      window.location.assign(destination);
 
     } catch (err) {
+      console.error("Login error:", err);
+
       setError(
         err instanceof Error
           ? err.message
           : "Login failed. Please try again."
       );
-    } finally {
+
       setLoading(false);
     }
   }
@@ -145,7 +162,8 @@ function LoginForm() {
         await supabase.auth.signInWithOAuth({
           provider: "google",
           options: {
-            redirectTo: `${window.location.origin}/auth/callback`,
+            redirectTo:
+              `${window.location.origin}/auth/callback`,
           },
         });
 
@@ -154,6 +172,8 @@ function LoginForm() {
       }
 
     } catch (err) {
+      console.error("Google login error:", err);
+
       setError(
         err instanceof Error
           ? err.message
@@ -173,383 +193,400 @@ function LoginForm() {
 
         body {
           margin: 0;
-          background: #fff !important;
+          background: #ffffff;
           font-family: Arial, Helvetica, sans-serif;
         }
 
-        .login-page {
-          min-height: 100vh;
-          display: grid;
-          grid-template-columns: 1.05fr .95fr;
-          background: #fff;
-          color: #252525;
+        button,
+        input {
+          font-family: inherit;
         }
 
-        /* RIGHT BRAND BANNER */
-
-        .login-brand {
-          grid-column: 2;
-          grid-row: 1;
+        .pc-login {
           min-height: 100vh;
-          padding: 45px 55px;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          background: #ffffff;
+          color: #292929;
+        }
+
+        /* LEFT BANNER */
+
+        .pc-banner {
+          position: relative;
+          min-height: 100vh;
+          padding: 42px 55px;
+          overflow: hidden;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
           background:
-            radial-gradient(circle at 80% 20%, rgba(255,255,255,.9), transparent 35%),
-            linear-gradient(145deg, #fffaf0, #f8edcf 55%, #f2dfad);
-          position: relative;
-          overflow: hidden;
+            radial-gradient(
+              circle at 75% 25%,
+              #fffefa,
+              transparent 40%
+            ),
+            linear-gradient(
+              145deg,
+              #fffaf0,
+              #f7ebca 55%,
+              #ebd59f
+            );
         }
 
-        .login-brand-logo {
+        .pc-logo {
           display: flex;
           align-items: center;
           gap: 12px;
         }
 
-        .login-brand-icon {
-          width: 47px;
-          height: 47px;
-          background: linear-gradient(135deg,#b58a2e,#e4c477);
-          color: white;
+        .pc-logo-icon {
+          width: 48px;
+          height: 48px;
           display: flex;
           align-items: center;
           justify-content: center;
           border-radius: 14px;
-          box-shadow: 0 7px 18px rgba(174,132,40,.22);
+          background: linear-gradient(
+            135deg,
+            #a97820,
+            #e6c477
+          );
+          color: white;
+          box-shadow: 0 8px 22px #b58a2e30;
         }
 
-        .login-brand-logo h2 {
+        .pc-logo h2 {
           margin: 0;
-          font-size: 24px;
-          font-weight: 850;
-          color: #27231b;
+          font-size: 25px;
+          font-weight: 900;
+          color: #29251d;
         }
 
-        .login-brand-logo span {
+        .pc-logo span {
           display: block;
           margin-top: 4px;
           font-size: 9px;
-          letter-spacing: 2px;
-          color: #a17a27;
           font-weight: 800;
+          letter-spacing: 2px;
+          color: #a27a2a;
         }
 
-        .login-brand-content {
+        .pc-banner-content {
           position: relative;
           z-index: 2;
-          margin-top: 30px;
+          margin: 45px 0;
         }
 
-        .login-brand-tag {
+        .pc-tag {
           display: inline-flex;
           align-items: center;
           gap: 8px;
-          background: rgba(255,255,255,.7);
-          border: 1px solid #e9d7a8;
-          color: #a17b29;
-          padding: 10px 16px;
+          padding: 10px 15px;
+          border: 1px solid #e7d5a9;
           border-radius: 30px;
+          background: #ffffffaa;
+          color: #a17a27;
           font-size: 10px;
-          letter-spacing: 1.5px;
           font-weight: 800;
+          letter-spacing: 1.4px;
         }
 
-        .login-brand-content h1 {
-          font-size: clamp(38px,4vw,56px);
+        .pc-banner-content h1 {
+          max-width: 500px;
+          margin: 25px 0 18px;
+          font-size: clamp(38px, 4.3vw, 59px);
           line-height: 1.12;
           letter-spacing: -2px;
-          color: #25221b;
-          margin: 25px 0 17px;
-          max-width: 480px;
+          color: #28241c;
         }
 
-        .login-brand-content h1 span {
-          color: #b58a2e;
+        .pc-banner-content h1 span {
+          color: #b4872e;
         }
 
-        .login-brand-content > p {
-          color: #776c56;
+        .pc-banner-content p {
+          max-width: 400px;
+          color: #786e59;
           font-size: 14px;
           line-height: 1.9;
-          max-width: 410px;
         }
 
-        .login-brand-visual {
+        .pc-visual {
           height: 235px;
-          margin-top: 35px;
+          margin-top: 25px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
           position: relative;
-          display: flex;
-          align-items: center;
-          justify-content: center;
         }
 
-        .login-visual-circle {
-          width: 210px;
-          height: 210px;
+        .pc-circle {
+          width: 205px;
+          height: 205px;
           border-radius: 50%;
-          background: rgba(255,255,255,.58);
-          border: 1px solid rgba(190,155,78,.2);
           display: flex;
           align-items: center;
           justify-content: center;
-          box-shadow: 0 15px 50px rgba(158,119,39,.08);
+          background: #ffffff85;
+          border: 1px solid #d6bd8250;
+          box-shadow: 0 15px 45px #9b762014;
         }
 
-        .login-visual-shopping {
-          width: 130px;
-          height: 130px;
-          border-radius: 35px;
-          background: linear-gradient(140deg,#c39b46,#e8cb83);
+        .pc-shopping-icon {
+          width: 125px;
+          height: 125px;
           display: flex;
           align-items: center;
           justify-content: center;
+          border-radius: 32px;
+          background: linear-gradient(
+            135deg,
+            #b58a2e,
+            #e5c578
+          );
           color: white;
           transform: rotate(-8deg);
-          box-shadow: 0 20px 40px rgba(167,124,37,.25);
+          box-shadow: 0 18px 40px #a77c3035;
         }
 
-        .login-floating-card {
+        .pc-float {
           position: absolute;
-          background: white;
-          border: 1px solid #f0e6ce;
-          padding: 12px 16px;
-          border-radius: 12px;
-          box-shadow: 0 10px 25px rgba(0,0,0,.06);
           display: flex;
           align-items: center;
           gap: 9px;
+          padding: 13px 16px;
+          border: 1px solid #eee2c8;
+          border-radius: 12px;
+          background: white;
+          box-shadow: 0 10px 25px #0000000d;
+          color: #57492c;
           font-size: 11px;
           font-weight: 700;
-          color: #51452c;
         }
 
-        .login-floating-one {
-          left: 2%;
+        .pc-float-one {
           top: 20px;
+          left: 0;
         }
 
-        .login-floating-two {
+        .pc-float-two {
           right: 0;
-          bottom: 18px;
+          bottom: 15px;
         }
 
-        .login-brand-benefits {
+        .pc-benefits {
           display: grid;
-          grid-template-columns: repeat(3,1fr);
+          grid-template-columns: repeat(3, 1fr);
           gap: 12px;
-          position: relative;
-          z-index: 2;
         }
 
-        .login-benefit {
+        .pc-benefit {
           display: flex;
           align-items: center;
           gap: 7px;
+          color: #756440;
           font-size: 10px;
           font-weight: 700;
-          color: #756440;
         }
 
-        .login-benefit svg {
-          color: #b18a34;
+        .pc-benefit svg {
           flex-shrink: 0;
+          color: #ad832d;
         }
 
-        .login-brand-copy {
-          margin-top: 24px;
+        .pc-copyright {
+          margin-top: 25px;
+          color: #988866;
           font-size: 10px;
-          color: #9a8966;
         }
 
-        /* LEFT LOGIN PANEL */
+        /* RIGHT LOGIN PANEL */
 
-        .login-form-panel {
-          grid-column: 1;
-          grid-row: 1;
+        .pc-form-panel {
           min-height: 100vh;
-          padding: 35px 30px;
+          padding: 35px 25px;
           display: flex;
           align-items: center;
           justify-content: center;
-          background: #fff;
+          background: white;
         }
 
-        .login-container {
+        .pc-container {
           width: 100%;
-          max-width: 465px;
-          padding: 32px;
-          background: #fff;
-          border: 1px solid #f0e5ca;
+          max-width: 445px;
+          padding: 35px;
+          border: 1px solid #f0e6d0;
           border-radius: 20px;
-          box-shadow: 0 15px 45px rgba(166,128,45,.10);
+          background: #ffffff;
+          box-shadow: 0 15px 45px #a77e2712;
         }
 
-        .login-header {
+        .pc-header {
+          margin-bottom: 26px;
           text-align: center;
-          margin-bottom: 25px;
         }
 
-        .login-header-badge {
+        .pc-header-badge {
           display: inline-flex;
-          gap: 7px;
           align-items: center;
+          gap: 7px;
+          margin-bottom: 15px;
           padding: 8px 14px;
+          border: 1px solid #efdfba;
           border-radius: 30px;
           background: #fff9eb;
-          border: 1px solid #efdfb9;
-          color: #a77d25;
+          color: #a47b29;
           font-size: 10px;
           font-weight: 800;
-          letter-spacing: 1.3px;
-          margin-bottom: 14px;
+          letter-spacing: 1.2px;
         }
 
-        .login-header h2 {
-          margin: 0 0 8px;
-          color: #252525;
-          font-size: 30px;
-          letter-spacing: -1px;
+        .pc-header h2 {
+          margin: 0 0 9px;
+          color: #292929;
+          font-size: 31px;
           font-weight: 850;
+          letter-spacing: -1px;
         }
 
-        .login-header p {
+        .pc-header p {
           margin: 0;
           color: #929292;
           font-size: 12px;
         }
 
-        /* ROLE SELECTION */
+        /* ROLE SELECTOR */
 
-        .login-role-heading {
+        .pc-role-title {
+          margin-bottom: 10px;
+          color: #414141;
           font-size: 11px;
-          font-weight: 750;
-          color: #424242;
-          margin-bottom: 9px;
+          font-weight: 800;
         }
 
-        .login-role-grid {
+        .pc-role-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 10px;
-          margin-bottom: 19px;
+          gap: 11px;
+          margin-bottom: 22px;
         }
 
-        .login-role-card {
+        .pc-role-card {
+          min-height: 105px;
           position: relative;
-          min-height: 103px;
-          padding: 12px;
+          padding: 13px;
           display: flex;
           flex-direction: column;
           align-items: flex-start;
-          gap: 5px;
-          border: 1px solid #e9e5dc;
-          border-radius: 10px;
+          gap: 6px;
+          border: 1px solid #e9e5dd;
+          border-radius: 11px;
           background: white;
+          text-align: left;
           cursor: pointer;
           transition: .2s;
-          text-align: left;
         }
 
-        .login-role-card:hover {
-          border-color: #c7a453;
+        .pc-role-card:hover {
+          border-color: #c4a04f;
+          transform: translateY(-2px);
         }
 
-        .login-role-card.selected {
+        .pc-role-card.active {
+          border: 1.5px solid #bd9138;
           background: #fffbf1;
-          border: 1.5px solid #c59d46;
-          box-shadow: 0 3px 12px rgba(189,145,53,.09);
+          box-shadow: 0 4px 13px #bd913817;
         }
 
-        .login-role-icon {
-          width: 31px;
-          height: 31px;
-          border-radius: 8px;
-          background: #fff3d7;
-          color: #ad822c;
+        .pc-role-icon {
+          width: 32px;
+          height: 32px;
           display: flex;
           align-items: center;
           justify-content: center;
-          margin-bottom: 2px;
+          border-radius: 8px;
+          background: #fff2d4;
+          color: #aa802b;
         }
 
-        .login-role-card strong {
-          font-size: 11px;
+        .pc-role-card strong {
           color: #333;
+          font-size: 11px;
         }
 
-        .login-role-card small {
-          font-size: 9px;
+        .pc-role-card small {
           color: #929292;
+          font-size: 9px;
         }
 
-        .login-role-check {
+        .pc-role-check {
           position: absolute;
           top: 10px;
-          right: 9px;
+          right: 10px;
           color: #b58a2e;
         }
 
-        /* FORM */
+        /* INPUTS */
 
-        .login-form {
+        .pc-form {
           display: flex;
           flex-direction: column;
-          gap: 14px;
+          gap: 15px;
         }
 
-        .login-field {
+        .pc-field {
           display: flex;
           flex-direction: column;
-          gap: 7px;
+          gap: 8px;
         }
 
-        .login-field > label,
-        .login-label-row label {
+        .pc-field label,
+        .pc-label-row label {
+          color: #414141;
           font-size: 11px;
-          font-weight: 750;
-          color: #424242;
+          font-weight: 800;
         }
 
-        .login-label-row {
+        .pc-label-row {
           display: flex;
-          justify-content: space-between;
           align-items: center;
+          justify-content: space-between;
         }
 
-        .login-label-row a {
-          font-size: 10px;
+        .pc-label-row a {
           color: #ad8128;
+          font-size: 10px;
           font-weight: 700;
           text-decoration: none;
         }
 
-        .login-label-row a:hover {
+        .pc-label-row a:hover {
           text-decoration: underline;
         }
 
-        .login-input {
-          height: 47px;
+        .pc-input {
+          height: 49px;
           padding: 0 13px;
           display: flex;
           align-items: center;
-          gap: 10px;
+          gap: 11px;
           border: 1px solid #e8e5df;
           border-radius: 9px;
-          background: #fff;
-          color: #bd9135;
+          background: white;
+          color: #b58a2e;
           transition: .2s;
         }
 
-        .login-input:focus-within {
+        .pc-input:focus-within {
           border-color: #c5a04b;
-          box-shadow: 0 0 0 3px rgba(197,160,75,.11);
+          box-shadow: 0 0 0 3px #c5a04b1b;
         }
 
-        .login-input input {
+        .pc-input input {
           width: 100%;
           min-width: 0;
+          height: 100%;
           border: 0;
           outline: none;
           background: transparent;
@@ -557,133 +594,126 @@ function LoginForm() {
           font-size: 12px;
         }
 
-        .login-input input::placeholder {
+        .pc-input input::placeholder {
           color: #aaa;
         }
 
-        .login-eye {
+        .pc-eye {
+          padding: 4px;
           display: flex;
-          border: none;
-          background: none;
+          border: 0;
+          background: transparent;
           color: #999;
           cursor: pointer;
-          padding: 3px;
         }
 
-        .login-remember {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          color: #777;
-          font-size: 10px;
-          cursor: pointer;
-        }
+        /* BUTTON */
 
-        .login-remember input {
-          width: 14px;
-          height: 14px;
-          accent-color: #bd9135;
-        }
-
-        /* STATUS */
-
-        .login-success {
-          padding: 11px;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          background: #f1faf3;
-          border: 1px solid #cde9d2;
-          border-radius: 8px;
-          color: #287a40;
-          font-size: 11px;
-          margin-bottom: 14px;
-        }
-
-        .login-error {
-          padding: 10px;
-          display: flex;
-          align-items: flex-start;
-          gap: 7px;
-          background: #fff4f4;
-          border: 1px solid #f1cccc;
-          border-radius: 8px;
-          color: #c03939;
-          font-size: 11px;
-          line-height: 1.5;
-        }
-
-        /* SUBMIT */
-
-        .login-submit {
-          height: 48px;
-          border: 0;
-          border-radius: 9px;
-          background: linear-gradient(110deg,#ae8129,#d7b65f,#b58a2e);
-          color: white;
+        .pc-submit {
+          width: 100%;
+          height: 49px;
+          margin-top: 4px;
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 10px;
+          border: none;
+          border-radius: 9px;
+          background: linear-gradient(
+            110deg,
+            #a97924,
+            #d7b65f,
+            #b58a2e
+          );
+          box-shadow: 0 7px 17px #ae842e2b;
+          color: white;
           font-size: 12px;
           font-weight: 800;
           cursor: pointer;
-          box-shadow: 0 6px 15px rgba(174,132,40,.18);
           transition: .2s;
         }
 
-        .login-submit:hover:not(:disabled) {
+        .pc-submit:hover:not(:disabled) {
           transform: translateY(-2px);
-          box-shadow: 0 9px 20px rgba(174,132,40,.27);
+          box-shadow: 0 10px 22px #ae842e40;
         }
 
-        .login-submit:disabled,
-        .login-google:disabled {
+        .pc-submit:disabled,
+        .pc-google:disabled {
           opacity: .65;
           cursor: not-allowed;
         }
 
-        .login-spin {
-          animation: login-spin 1s linear infinite;
+        .pc-spin {
+          animation: pc-spin 1s linear infinite;
         }
 
-        @keyframes login-spin {
+        @keyframes pc-spin {
           to {
             transform: rotate(360deg);
           }
         }
 
+        /* ERROR AND SUCCESS */
+
+        .pc-error {
+          padding: 11px;
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+          border: 1px solid #f1cccc;
+          border-radius: 8px;
+          background: #fff4f4;
+          color: #bd3636;
+          font-size: 11px;
+          line-height: 1.5;
+        }
+
+        .pc-success {
+          padding: 11px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          border: 1px solid #cce8d1;
+          border-radius: 8px;
+          background: #f1faf3;
+          color: #287a40;
+          font-size: 11px;
+          line-height: 1.5;
+          margin-bottom: 15px;
+        }
+
         /* GOOGLE */
 
-        .login-divider {
+        .pc-divider {
           display: flex;
           align-items: center;
           gap: 12px;
-          margin: 21px 0;
-          color: #a2a2a2;
+          margin: 22px 0;
+          color: #999;
           font-size: 9px;
+          font-weight: 800;
           letter-spacing: 1px;
-          font-weight: 700;
         }
 
-        .login-divider::before,
-        .login-divider::after {
+        .pc-divider::before,
+        .pc-divider::after {
           content: "";
           flex: 1;
           height: 1px;
           background: #ece9e3;
         }
 
-        .login-google {
+        .pc-google {
           width: 100%;
-          height: 46px;
+          height: 47px;
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 11px;
           border: 1px solid #e8e5df;
           border-radius: 9px;
-          background: #fff;
+          background: white;
           color: #333;
           font-size: 12px;
           font-weight: 700;
@@ -691,12 +721,12 @@ function LoginForm() {
           transition: .2s;
         }
 
-        .login-google:hover:not(:disabled) {
+        .pc-google:hover:not(:disabled) {
           border-color: #c9a34c;
           background: #fffdf8;
         }
 
-        .login-google-icon {
+        .pc-google-icon {
           font-size: 19px;
           font-weight: 900;
           color: #4285f4;
@@ -704,196 +734,244 @@ function LoginForm() {
 
         /* FOOTER */
 
-        .login-switch {
-          text-align: center;
-          margin-top: 21px;
-          font-size: 11px;
+        .pc-switch {
+          margin-top: 23px;
           color: #858585;
+          font-size: 11px;
+          text-align: center;
         }
 
-        .login-switch a {
+        .pc-switch a {
+          margin-left: 4px;
           color: #ae8129;
           font-weight: 800;
           text-decoration: none;
-          margin-left: 4px;
         }
 
-        .login-security {
-          margin-top: 17px;
-          padding-top: 13px;
-          border-top: 1px solid #f0eee9;
+        .pc-security {
+          margin-top: 18px;
+          padding-top: 14px;
           display: flex;
-          justify-content: center;
           align-items: center;
-          gap: 6px;
-          font-size: 9px;
+          justify-content: center;
+          gap: 7px;
+          border-top: 1px solid #f0eee9;
           color: #929292;
+          font-size: 9px;
         }
 
-        .login-security svg {
+        .pc-security svg {
           color: #b58a2e;
         }
 
-        .login-loading-page {
+        .pc-loading-page {
           min-height: 100vh;
           display: flex;
           align-items: center;
           justify-content: center;
-          background: #fff;
+          gap: 10px;
+          background: white;
           color: #ad8128;
           font-size: 13px;
         }
 
-        /* RESPONSIVE */
+        /* TABLET */
 
-        @media(max-width: 1000px) {
-          .login-page {
-            grid-template-columns: 1fr 1fr;
+        @media (max-width: 1050px) {
+          .pc-banner {
+            padding: 35px 28px;
           }
 
-          .login-brand {
-            padding: 35px 25px;
-          }
-
-          .login-form-panel {
-            padding: 25px 18px;
-          }
-
-          .login-container {
+          .pc-container {
             padding: 25px 20px;
           }
 
-          .login-brand-content h1 {
-            font-size: 38px;
+          .pc-benefits {
+            grid-template-columns: 1fr;
           }
 
-          .login-brand-benefits {
-            grid-template-columns: 1fr;
+          .pc-banner-content h1 {
+            font-size: 39px;
           }
         }
 
-        @media(max-width: 650px) {
-          .login-page {
+        /* MOBILE */
+
+        @media (max-width: 700px) {
+          .pc-login {
             display: flex;
             flex-direction: column;
           }
 
-          .login-form-panel {
-            order: 1;
+          .pc-form-panel {
             min-height: auto;
-            padding: 30px 16px;
+            padding: 28px 16px;
+            order: 1;
           }
 
-          .login-container {
-            max-width: 480px;
-            padding: 24px 18px;
+          .pc-container {
+            max-width: 470px;
+            padding: 25px 19px;
             border-radius: 16px;
           }
 
-          .login-brand {
-            order: 2;
+          .pc-header h2 {
+            font-size: 27px;
+          }
+
+          .pc-banner {
             min-height: auto;
-            padding: 25px 22px;
+            padding: 28px 22px;
+            order: 2;
           }
 
-          .login-brand-content {
-            margin-top: 35px;
+          .pc-banner-content {
+            margin: 30px 0;
           }
 
-          .login-brand-content h1 {
-            font-size: 35px;
+          .pc-banner-content h1 {
+            font-size: 36px;
           }
 
-          .login-brand-content > p {
+          .pc-banner-content p {
             font-size: 12px;
           }
 
-          .login-brand-visual {
-            height: 150px;
+          .pc-visual {
+            height: 155px;
             margin-top: 15px;
           }
 
-          .login-visual-circle {
-            width: 125px;
-            height: 125px;
+          .pc-circle {
+            width: 130px;
+            height: 130px;
           }
 
-          .login-visual-shopping {
-            width: 80px;
-            height: 80px;
+          .pc-shopping-icon {
+            width: 82px;
+            height: 82px;
           }
 
-          .login-floating-one {
-            left: 0;
-          }
-
-          .login-floating-two {
-            right: 0;
-          }
-
-          .login-brand-benefits {
+          .pc-benefits {
             display: none;
           }
 
-          .login-brand-copy {
-            margin-top: 18px;
+          .pc-copyright {
+            margin-top: 10px;
+          }
+        }
+
+        @media (max-width: 380px) {
+          .pc-role-card {
+            padding: 10px;
           }
 
-          .login-header h2 {
-            font-size: 26px;
+          .pc-container {
+            padding: 22px 15px;
+          }
+
+          .pc-float {
+            padding: 9px;
+            font-size: 9px;
           }
         }
       `}</style>
 
-      <main className="login-page">
- <div
-        className="
-          mx-auto
-          grid
-          w-full
-          max-w-[1370px]
-          overflow-hidden
-          rounded-[22px]
-          bg-white
-          shadow-[0_8px_40px_rgba(0,0,0,0.08)]
+      <main className="pc-login">
 
-          lg:min-h-[720px]
-          lg:grid-cols-[1fr_1fr]
-        "
-      >
-        {/* left GOLDEN BANNER */}
+        {/* LEFT BRANDING SECTION */}
 
- <div
-          className="
-            relative
-            hidden
-            overflow-hidden
-            bg-[#f4efe7]
-            lg:block
-          "
-        >
-          <img
-            src="/login-banner.png"
-            alt="PrimeCart"
-            className="
-              absolute
-              inset-0
-              h-full
-              w-full
-              object-cover
-            "
-          />
-        </div>
+        <section className="pc-banner">
 
-        {/* right LOGIN FORM */}
+          <div className="pc-logo">
+            <div className="pc-logo-icon">
+              <ShoppingBag size={26} />
+            </div>
 
-        <section className="login-form-panel">
+            <div>
+              <h2>PrimeCart</h2>
+              <span>SMART SHOPPING EXPERIENCE</span>
+            </div>
+          </div>
 
-          <div className="login-container">
+          <div className="pc-banner-content">
 
-            <div className="login-header">
+            <div className="pc-tag">
+              <Sparkles size={14} />
+              PREMIUM ONLINE SHOPPING
+            </div>
 
-              <div className="login-header-badge">
+            <h1>
+              Shopping made
+              <br />
+              <span>Simple & Special.</span>
+            </h1>
+
+            <p>
+              Discover amazing products, exclusive deals
+              and a smarter way to shop. Everything you
+              need, all in one place.
+            </p>
+
+            <div className="pc-visual">
+
+              <div className="pc-circle">
+                <div className="pc-shopping-icon">
+                  <ShoppingBag size={65} />
+                </div>
+              </div>
+
+              <div className="pc-float pc-float-one">
+                <Star size={17} color="#d2a63f" />
+                Premium Products
+              </div>
+
+              <div className="pc-float pc-float-two">
+                <Zap size={17} color="#c49a3b" />
+                Exclusive Deals
+              </div>
+
+            </div>
+
+          </div>
+
+          <div>
+            <div className="pc-benefits">
+
+              <div className="pc-benefit">
+                <ShieldCheck size={17} />
+                Secure Shopping
+              </div>
+
+              <div className="pc-benefit">
+                <Truck size={17} />
+                Fast Delivery
+              </div>
+
+              <div className="pc-benefit">
+                <Star size={17} />
+                Premium Quality
+              </div>
+
+            </div>
+
+            <div className="pc-copyright">
+              © {new Date().getFullYear()} PrimeCart.
+              All rights reserved.
+            </div>
+          </div>
+
+        </section>
+
+        {/* RIGHT LOGIN SECTION */}
+
+        <section className="pc-form-panel">
+
+          <div className="pc-container">
+
+            <div className="pc-header">
+
+              <div className="pc-header-badge">
                 <Sparkles size={13} />
                 WELCOME TO PRIMECART
               </div>
@@ -906,45 +984,49 @@ function LoginForm() {
 
             </div>
 
+            {/* REGISTRATION SUCCESS */}
+
             {searchParams.get("registered") === "1" && (
-              <div className="login-success">
+              <div className="pc-success">
                 <CheckCircle2 size={18} />
                 Registration successful. Please sign in.
               </div>
             )}
 
             {searchParams.get("verified") === "1" && (
-              <div className="login-success">
+              <div className="pc-success">
                 <CheckCircle2 size={18} />
                 Email verified successfully. Please sign in.
               </div>
             )}
 
             {searchParams.get("error") && (
-              <div className="login-error">
+              <div className="pc-error">
+                <AlertCircle size={17} />
                 Authentication failed. Please try again.
               </div>
             )}
 
             {/* ROLE SELECTION */}
 
-            <div className="login-role-heading">
+            <div className="pc-role-title">
               Login as
             </div>
 
-            <div className="login-role-grid">
+            <div className="pc-role-grid">
 
               <button
                 type="button"
-                className={`login-role-card ${
-                  role === "user" ? "selected" : ""
+                className={`pc-role-card ${
+                  role === "user" ? "active" : ""
                 }`}
                 onClick={() => {
                   setRole("user");
                   setError("");
                 }}
               >
-                <div className="login-role-icon">
+
+                <div className="pc-role-icon">
                   <ShoppingBag size={20} />
                 </div>
 
@@ -952,23 +1034,25 @@ function LoginForm() {
                 <small>Shop with PrimeCart</small>
 
                 {role === "user" && (
-                  <span className="login-role-check">
+                  <span className="pc-role-check">
                     <CheckCircle2 size={17} />
                   </span>
                 )}
+
               </button>
 
               <button
                 type="button"
-                className={`login-role-card ${
-                  role === "admin" ? "selected" : ""
+                className={`pc-role-card ${
+                  role === "admin" ? "active" : ""
                 }`}
                 onClick={() => {
                   setRole("admin");
                   setError("");
                 }}
               >
-                <div className="login-role-icon">
+
+                <div className="pc-role-icon">
                   <ShieldCheck size={20} />
                 </div>
 
@@ -976,10 +1060,11 @@ function LoginForm() {
                 <small>Manage your store</small>
 
                 {role === "admin" && (
-                  <span className="login-role-check">
+                  <span className="pc-role-check">
                     <CheckCircle2 size={17} />
                   </span>
                 )}
+
               </button>
 
             </div>
@@ -987,23 +1072,23 @@ function LoginForm() {
             {/* LOGIN FORM */}
 
             <form
-              className="login-form"
+              className="pc-form"
               onSubmit={handleLogin}
             >
 
-              <div className="login-field">
+              <div className="pc-field">
 
-                <label htmlFor="login-email">
+                <label htmlFor="pc-email">
                   Email Address
                 </label>
 
-                <div className="login-input">
+                <div className="pc-input">
+
                   <Mail size={18} />
 
                   <input
-                    id="login-email"
+                    id="pc-email"
                     type="email"
-                    inputMode="email"
                     placeholder="you@example.com"
                     value={email}
                     onChange={(e) => {
@@ -1015,28 +1100,31 @@ function LoginForm() {
                     spellCheck={false}
                     required
                   />
+
                 </div>
 
               </div>
 
-              <div className="login-field">
+              <div className="pc-field">
 
-                <div className="login-label-row">
-                  <label htmlFor="login-password">
+                <div className="pc-label-row">
+
+                  <label htmlFor="pc-password">
                     Password
                   </label>
 
                   <Link href="/auth/forgot-password">
                     Forgot password?
                   </Link>
+
                 </div>
 
-                <div className="login-input">
+                <div className="pc-input">
 
                   <Lock size={18} />
 
                   <input
-                    id="login-password"
+                    id="pc-password"
                     type={showPassword ? "text" : "password"}
                     placeholder="Enter your password"
                     value={password}
@@ -1050,54 +1138,44 @@ function LoginForm() {
 
                   <button
                     type="button"
-                    className="login-eye"
-                    onClick={() => setShowPassword(!showPassword)}
+                    className="pc-eye"
+                    onClick={() =>
+                      setShowPassword(!showPassword)
+                    }
                     aria-label="Toggle password visibility"
                   >
-                    {showPassword
-                      ? <EyeOff size={18} />
-                      : <Eye size={18} />}
+                    {showPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
                   </button>
 
                 </div>
 
               </div>
 
-              {/* REMEMBER ME */}
-
-              <label className="login-remember">
-
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                />
-
-                <span>Remember me</span>
-
-              </label>
-
-              {/* ERROR */}
+              {/* ERROR MESSAGE */}
 
               {error && (
-                <div className="login-error" role="alert">
-                  <ShieldCheck size={17} />
+                <div className="pc-error" role="alert">
+                  <AlertCircle size={17} />
                   {error}
                 </div>
               )}
 
-              {/* LOGIN BUTTON */}
+              {/* SUBMIT */}
 
               <button
                 type="submit"
-                className="login-submit"
+                className="pc-submit"
                 disabled={loading || googleLoading}
               >
 
                 {loading ? (
                   <>
                     <LoaderCircle
-                      className="login-spin"
+                      className="pc-spin"
                       size={18}
                     />
                     Signing in...
@@ -1115,46 +1193,49 @@ function LoginForm() {
 
             {/* GOOGLE LOGIN */}
 
-            <div className="login-divider">
+            <div className="pc-divider">
               OR CONTINUE WITH
             </div>
 
             <button
               type="button"
-              className="login-google"
+              className="pc-google"
               onClick={handleGoogleLogin}
-              disabled={googleLoading || loading}
+              disabled={loading || googleLoading}
             >
 
               {googleLoading ? (
                 <LoaderCircle
-                  className="login-spin"
+                  className="pc-spin"
                   size={19}
                 />
               ) : (
-                <span className="login-google-icon">G</span>
+                <span className="pc-google-icon">G</span>
               )}
 
               Continue with Google
 
             </button>
 
-            <div className="login-switch">
+            {/* REGISTER */}
+
+            <div className="pc-switch">
               Don't have an account?
+
               <Link href="/auth/register">
                 Create Account
               </Link>
             </div>
 
-            <div className="login-security">
+            <div className="pc-security">
               <ShieldCheck size={15} />
-              Secure login with Supabase Authentication
+              Secure authentication powered by Supabase
             </div>
 
           </div>
 
         </section>
-      </div>
+
       </main>
     </>
   );
@@ -1164,7 +1245,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="login-loading-page">
+        <div className="pc-loading-page">
+          <LoaderCircle className="pc-spin" size={20} />
           Loading PrimeCart...
         </div>
       }
